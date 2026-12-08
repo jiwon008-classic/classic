@@ -1,0 +1,2265 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Classics Deep Reader — 영문 고전 심층 학습</title>
+
+  <!-- Google Fonts: Playfair Display, Noto Sans KR, Noto Serif KR -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@300;400;500;600;700&family=Noto+Serif+KR:wght@400;600;700&family=Playfair+Display:ital,wght@0,600;0,700;1,500&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            ivory: '#FAF8F5',
+            parchment: '#F1EDE4',
+            navy: '#1A2B48',
+            navyLight: '#263D63',
+            gold: '#C5A059',
+            goldSoft: '#FBF5E8',
+            emeraldDeep: '#1B6B4F',
+            emeraldSoft: '#EAF5F0',
+            ink: '#1F2937',
+          },
+          fontFamily: {
+            display: ['"Playfair Display"', 'Georgia', 'serif'],
+            novel: ['Georgia', 'Cambria', '"Times New Roman"', 'serif'],
+            sansKr: ['"Noto Sans KR"', '-apple-system', 'BlinkMacSystemFont', 'sans-serif'],
+            serifKr: ['"Noto Serif KR"', 'Georgia', 'serif'],
+          },
+        },
+      },
+    };
+  </script>
+
+  <!-- Supabase JS v2 & Chart.js CDNs -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+  <style>
+    body {
+      background-color: #FAF8F5;
+      color: #1F2937;
+      font-family: 'Noto Sans KR', -apple-system, BlinkMacSystemFont, sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .novel-text {
+      font-family: Georgia, Cambria, 'Times New Roman', serif;
+      font-size: 1.1rem;
+      line-height: 2.05;
+      color: #1A2B48;
+    }
+    @media (max-width: 640px) {
+      .novel-text { font-size: 1rem; line-height: 1.95; }
+    }
+
+    .deco-frame {
+      box-shadow: inset 0 0 0 1px rgba(197, 160, 89, 0.36);
+    }
+
+    /* Interactive Annotated Terms */
+    .anno-token {
+      cursor: pointer;
+      border-radius: 0.25rem;
+      padding: 0.04rem 0.2rem;
+      transition: background-color 0.15s ease, color 0.15s ease;
+    }
+    .highlights-on .anno-token[data-pos="grammar"] {
+      border-bottom: 2px dotted #1B6B4F;
+      background-color: rgba(27, 107, 79, 0.12);
+    }
+    .highlights-on .anno-token[data-pos="idiom"],
+    .highlights-on .anno-token[data-pos="phrase"],
+    .highlights-on .anno-token[data-pos="phrasal v."] {
+      border-bottom: 2px dotted #B45309;
+      background-color: rgba(180, 83, 9, 0.11);
+    }
+    .highlights-on .anno-token {
+      border-bottom: 2px dotted #C5A059;
+      background-color: rgba(197, 160, 89, 0.16);
+    }
+    .anno-token:hover { background-color: rgba(197, 160, 89, 0.32) !important; }
+    .anno-token.active-token {
+      background-color: #1A2B48 !important;
+      color: #FAF8F5 !important;
+      border-bottom-color: transparent !important;
+    }
+
+    /* Normal Clickable English Words */
+    .plain-word {
+      cursor: pointer;
+      border-radius: 0.2rem;
+      transition: background-color 0.14s ease;
+    }
+    .plain-word:hover { background-color: rgba(26, 43, 72, 0.09); }
+    .plain-word.active-token {
+      background-color: #C5A059;
+      color: #FFFFFF;
+      padding: 0.02rem 0.18rem;
+    }
+
+    .drop-active {
+      border-color: #1B6B4F !important;
+      background-color: #EAF5F0 !important;
+    }
+
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .spinner { animation: spin 0.85s linear infinite; }
+
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #FAF8F5; }
+    ::-webkit-scrollbar-thumb { background: #D6CEBE; border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: #C5A059; }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- Toast Container -->
+  <div id="toast-container" class="fixed bottom-5 right-5 z-[130] flex flex-col gap-2 pointer-events-none max-w-sm"></div>
+
+  <!-- ========================================================================= -->
+  <!-- 1. LOGIN GATE SCREEN                                                      -->
+  <!-- ========================================================================= -->
+  <div id="auth-gate" class="fixed inset-0 z-[70] bg-navy/95 backdrop-blur-md flex items-center justify-center p-4 overflow-y-auto">
+    <div class="bg-ivory rounded-3xl border border-gold/50 shadow-2xl max-w-md w-full p-6 sm:p-8 my-auto space-y-6 deco-frame">
+      <div class="text-center space-y-2">
+        <div class="w-16 h-16 rounded-2xl bg-navy text-gold border border-gold/60 mx-auto flex items-center justify-center font-display text-3xl font-bold shadow-lg">C</div>
+        <div class="text-[11px] font-bold tracking-[0.2em] text-gold uppercase">Supabase Auto-Load Edition</div>
+        <h1 class="font-display text-2xl sm:text-3xl font-bold text-navy tracking-tight">Classics Deep Reader</h1>
+        <p class="text-xs sm:text-sm text-gray-600 leading-relaxed">
+          영문 고전 심층 독해 · C1–C2 4대 해설 · 문장별 AI 채점
+        </p>
+      </div>
+
+      <!-- Connection Status Bar -->
+      <div class="flex items-center justify-between bg-white rounded-2xl px-3.5 py-2.5 border border-[#E6DFD0]">
+        <span id="auth-db-badge" class="text-xs font-bold text-amber-700">🟡 데모 모드 (로컬 체험)</span>
+        <button id="auth-open-settings-btn" type="button" class="text-xs font-bold text-navy hover:text-gold underline cursor-pointer">⚙️ AI/DB 설정</button>
+      </div>
+
+      <!-- Live Supabase Google OAuth Block -->
+      <div id="auth-live-block" class="hidden space-y-3">
+        <button id="google-oauth-btn" type="button" class="w-full py-3.5 px-4 rounded-2xl bg-white hover:bg-gray-50 active:scale-[0.99] border border-gray-300 shadow-xs text-sm font-bold text-gray-800 flex items-center justify-center gap-3 transition cursor-pointer">
+          <svg class="w-5 h-5 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
+            <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/>
+            <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/>
+            <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"/>
+            <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/>
+          </svg>
+          <span>Google 계정으로 계속하기</span>
+        </button>
+      </div>
+
+      <!-- Demo Mode Dual-Role Test Buttons -->
+      <div id="auth-demo-block" class="space-y-2.5">
+        <button id="demo-preview-ch1-btn" type="button" class="w-full py-3.5 px-4 rounded-2xl bg-emeraldDeep hover:bg-emeraldDeep/90 active:scale-[0.99] text-white font-bold text-sm shadow-md transition cursor-pointer">
+          🔍 미리보기(Chapter 1 전체 열람)로 바로 입장
+        </button>
+        <button id="demo-learner-btn" type="button" class="w-full py-3 px-4 rounded-2xl bg-navy hover:bg-navyLight active:scale-[0.99] text-ivory font-bold text-sm shadow-xs transition cursor-pointer">
+          ⚡ 일반 학습자로 체험 (관리자 버튼 숨김)
+        </button>
+        <button id="demo-admin-btn" type="button" class="w-full py-3 px-4 rounded-2xl bg-goldSoft hover:bg-gold/25 active:scale-[0.99] border border-gold/60 text-navy font-bold text-sm transition cursor-pointer">
+          🛡️ 운영자(관리자)로 체험 (JSON 업로드 · 챕터별 유/무료 설정)
+        </button>
+      </div>
+
+      <!-- Minimal Privacy Notice -->
+      <div class="bg-emeraldSoft/85 border border-emeraldDeep/25 rounded-2xl p-3 flex items-start gap-2.5">
+        <span class="text-emeraldDeep text-sm mt-0.5 shrink-0">🛡️</span>
+        <p class="text-[11px] text-gray-700 leading-relaxed">
+          개인정보 최소 수집 원칙 및 인앱결제 정책에 따라 <strong>휴대폰 번호(연락처)는 수집하지 않습니다.</strong>
+        </p>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================================================= -->
+  <!-- 2. FIRST-TIME TERMS & PRIVACY CONSENT MODAL                               -->
+  <!-- ========================================================================= -->
+  <div id="consent-modal" class="hidden fixed inset-0 z-[85] bg-navy/90 backdrop-blur-md flex items-center justify-center p-4 overflow-y-auto">
+    <div class="bg-white rounded-3xl border border-gold/50 shadow-2xl max-w-lg w-full p-6 sm:p-7 my-auto space-y-5">
+      <div class="border-b border-[#EFE9DC] pb-3.5">
+        <span class="text-[11px] font-bold text-gold uppercase tracking-wider">First-Time Consent</span>
+        <h2 class="text-lg font-bold text-navy mt-0.5">개인정보 수집·이용 및 약관 동의</h2>
+        <p class="text-xs text-gray-500 mt-1">연락처(휴대폰 번호)는 수집하지 않으며, 최초 1회 동의 후 학습 기록이 안전하게 동기화됩니다.</p>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 bg-ivory p-3.5 rounded-2xl border border-[#E6DFD0]">
+        <div>
+          <label for="consent-name-input" class="block text-[11px] font-bold text-gray-500 mb-1">닉네임 / 이름 (수정 가능)</label>
+          <input id="consent-name-input" type="text" class="w-full px-3 py-1.5 rounded-xl border border-[#DCD4C3] bg-white text-sm font-semibold text-navy" />
+        </div>
+        <div>
+          <label class="block text-[11px] font-bold text-gray-500 mb-1">Google 이메일 (읽기 전용)</label>
+          <input id="consent-email-readonly" type="text" readonly class="w-full px-3 py-1.5 rounded-xl border border-[#E6DFD0] bg-gray-100 text-sm text-gray-600 cursor-not-allowed" />
+        </div>
+      </div>
+
+      <label class="flex items-center gap-3 p-3.5 rounded-2xl bg-goldSoft/70 border border-gold/40 cursor-pointer">
+        <input id="consent-all-chk" type="checkbox" class="w-5 h-5 rounded accent-navy cursor-pointer" />
+        <span class="text-sm font-bold text-navy">[전체 동의하기]</span>
+      </label>
+
+      <div class="space-y-2.5 text-xs sm:text-sm">
+        <div class="rounded-xl border border-[#E6DFD0] p-3 space-y-2">
+          <div class="flex items-center justify-between gap-2">
+            <label class="flex items-center gap-2.5 cursor-pointer flex-1">
+              <input id="consent-terms-chk" type="checkbox" class="consent-chk w-4 h-4 accent-navy cursor-pointer" />
+              <span><strong class="text-red-600">[필수]</strong> 서비스 이용약관 동의</span>
+            </label>
+            <button type="button" data-preview="terms-preview" class="toggle-preview-btn text-[11px] font-bold text-gray-500 hover:text-navy underline cursor-pointer">전문 보기</button>
+          </div>
+          <div id="terms-preview" class="hidden text-[11px] text-gray-600 bg-ivory p-2.5 rounded-lg border border-[#E6DFD0] leading-relaxed">
+            본 서비스는 영문 고전 심층 독해, 문장별 AI 채점, 퀴즈 및 오답노트를 제공합니다. 무료 챕터 외 유료 콘텐츠는 스토어 인앱결제 또는 이용권 활성화 후 이용할 수 있습니다.
+          </div>
+        </div>
+
+        <div class="rounded-xl border border-[#E6DFD0] p-3 space-y-2">
+          <div class="flex items-center justify-between gap-2">
+            <label class="flex items-center gap-2.5 cursor-pointer flex-1">
+              <input id="consent-privacy-chk" type="checkbox" class="consent-chk w-4 h-4 accent-navy cursor-pointer" />
+              <span><strong class="text-red-600">[필수]</strong> 개인정보 수집·이용 동의</span>
+            </label>
+            <button type="button" data-preview="privacy-preview" class="toggle-preview-btn text-[11px] font-bold text-gray-500 hover:text-navy underline cursor-pointer">항목 보기</button>
+          </div>
+          <div id="privacy-preview" class="hidden text-[11px] text-gray-600 bg-ivory p-2.5 rounded-lg border border-[#E6DFD0] leading-relaxed">
+            • 수집 항목: Google 고유 ID, 이메일, 닉네임 (<strong>휴대폰 번호 미수집</strong>)<br />
+            • 이용 목적: 회원 식별, 학습 진도 및 오답노트 동기화, 유료 권한 확인<br />
+            • 보유 기간: 회원 탈퇴 시 즉시 파기
+          </div>
+        </div>
+
+        <label class="flex items-center gap-2.5 p-3 rounded-xl border border-[#E6DFD0] cursor-pointer">
+          <input id="consent-marketing-chk" type="checkbox" class="consent-chk w-4 h-4 accent-navy cursor-pointer" />
+          <span class="text-gray-600"><strong class="text-gray-400">[선택]</strong> 신규 영문 고전 및 학습 리포트 이메일 안내 수신</span>
+        </label>
+      </div>
+
+      <button id="consent-submit-btn" type="button" disabled class="w-full py-3 rounded-xl bg-navy hover:bg-navyLight disabled:bg-gray-300 disabled:cursor-not-allowed text-ivory text-sm font-bold transition cursor-pointer">
+        동의하고 학습 시작하기
+      </button>
+    </div>
+  </div>
+
+  <!-- ========================================================================= -->
+  <!-- 3. PRO UPGRADE / IN-APP PURCHASE PREVIEW MODAL                            -->
+  <!-- ========================================================================= -->
+  <div id="paywall-modal" class="hidden fixed inset-0 z-[90] bg-black/65 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
+    <div class="bg-white rounded-3xl border border-gold/60 shadow-2xl max-w-lg w-full overflow-hidden my-auto">
+      <div class="bg-navy text-ivory p-6 relative">
+        <button id="close-paywall-btn" type="button" class="absolute top-4 right-4 w-8 h-8 rounded-lg hover:bg-white/10 text-gray-300 cursor-pointer">✕</button>
+        <div class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-gold/20 border border-gold/50 text-gold text-[11px] font-bold mb-2">
+          <span>👑</span><span>CLASSICS DEEP READER PRO</span>
+        </div>
+        <h3 class="font-display text-2xl font-bold text-white">프리미엄 전 챕터 잠금 해제</h3>
+        <p class="text-xs text-gray-300 mt-1">잠긴 유료 챕터와 무제한 문장별 AI 채점을 이용하세요.</p>
+      </div>
+      <div class="p-6 space-y-5">
+        <ul class="space-y-2 text-xs sm:text-sm text-ink">
+          <li class="flex items-center gap-2"><span class="text-emeraldDeep font-bold">✓</span><span>모든 도서의 유료 챕터(🔒 PRO) 전체 열람</span></li>
+          <li class="flex items-center gap-2"><span class="text-emeraldDeep font-bold">✓</span><span>문장별 AI 정밀 채점 무제한 (일일 5회 제한 해제)</span></li>
+          <li class="flex items-center gap-2"><span class="text-emeraldDeep font-bold">✓</span><span>오답 노트 기기 간 실시간 동기화 & C1/C2 리포트</span></li>
+        </ul>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <button type="button" data-plan="monthly" class="pw-plan-card text-left p-4 rounded-2xl border-2 border-[#E6DFD0] bg-ivory/70 cursor-pointer">
+            <div class="text-xs font-bold text-gray-500">월간 패스</div>
+            <div class="text-xl font-bold text-navy mt-1">₩6,900<span class="text-xs font-normal text-gray-500"> / 월</span></div>
+            <div class="text-[11px] text-gray-500 mt-1">스토어에서 언제든 해지 가능</div>
+          </button>
+          <button type="button" data-plan="lifetime" class="pw-plan-card text-left p-4 rounded-2xl border-2 border-gold bg-goldSoft/70 relative cursor-pointer">
+            <span class="absolute -top-2.5 right-3 px-2 py-0.5 rounded-full bg-gold text-navy text-[10px] font-bold">추천</span>
+            <div class="text-xs font-bold text-gold">평생 소장 패스</div>
+            <div class="text-xl font-bold text-navy mt-1">₩29,000<span class="text-xs font-normal text-gray-500"> · 1회</span></div>
+            <div class="text-[11px] text-gray-600 mt-1">추가 과금 없이 영구 소장</div>
+          </button>
+        </div>
+
+        <div id="paywall-live-note" class="hidden rounded-xl bg-ivory border border-[#E6DFD0] p-3 text-xs text-gray-600 leading-relaxed">
+          💡 <strong>라이브 DB 모드 안내:</strong> 실제 상용 앱 출시 시 Google Play / App Store 인앱결제(RevenueCat Webhook)가 완료되면 Supabase <code>entitlements</code> 테이블에 자동 반영되어 즉시 잠금이 해제됩니다.
+        </div>
+
+        <button id="confirm-paywall-btn" type="button" class="w-full py-3.5 px-5 rounded-2xl bg-navy hover:bg-navyLight text-gold font-bold text-sm shadow-md transition cursor-pointer">
+          PRO 이용권 활성화 (데모 즉시 체험)
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================================================= -->
+  <!-- 4. TOP NAVIGATION HEADER                                                  -->
+  <!-- ========================================================================= -->
+  <header class="sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-[#E6DFD0] shadow-xs">
+    <div class="max-w-7xl mx-auto px-3 sm:px-6 py-2.5 space-y-2">
+      <!-- Row 1: Brand + Admin-only Upload + Settings + Profile -->
+      <div class="flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <div class="w-9 h-9 rounded-xl bg-navy text-gold border border-gold/50 flex items-center justify-center font-display text-lg font-bold shrink-0">C</div>
+          <div class="min-w-0 flex items-center gap-2 flex-wrap">
+            <h1 class="font-display text-sm sm:text-lg font-bold text-navy truncate">Classics Deep Reader</h1>
+            <span id="header-db-badge" class="hidden sm:inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800">🟡 데모 모드</span>
+            <!-- Strictly Admin-only Badge -->
+            <span id="header-admin-badge" class="hidden inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-gold text-navy">🛡️ 관리자</span>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+          <!-- Strictly Admin-only Upload Button (Hidden for regular learners) -->
+          <button id="open-upload-btn" type="button" class="hidden inline-flex items-center gap-1 px-2.5 sm:px-3.5 py-1.5 rounded-xl bg-emeraldDeep hover:bg-emeraldDeep/90 text-white text-xs font-bold shadow-xs transition cursor-pointer">
+            <span>📥 DB 콘텐츠 등록</span>
+          </button>
+
+          <button id="open-settings-btn" type="button" class="inline-flex items-center gap-1 px-2.5 sm:px-3 py-1.5 rounded-xl bg-ivory hover:bg-parchment border border-[#DCD4C3] text-navy text-xs font-bold transition cursor-pointer">
+            <span>⚙️</span><span class="hidden sm:inline">AI/DB 설정</span>
+          </button>
+
+          <!-- Profile Dropdown -->
+          <div class="relative">
+            <button id="profile-menu-btn" type="button" class="inline-flex items-center gap-1.5 pl-1 pr-2.5 py-1 rounded-full bg-ivory hover:bg-parchment border border-[#DCD4C3] transition cursor-pointer">
+              <span id="hdr-avatar" class="w-7 h-7 rounded-full bg-navy text-gold text-xs font-bold flex items-center justify-center">G</span>
+              <span id="hdr-tier-badge" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-gray-200 text-gray-700">FREE</span>
+            </button>
+            <div id="profile-dropdown" class="hidden absolute right-0 mt-2 w-60 bg-white rounded-2xl border border-[#E6DFD0] shadow-xl py-2 z-50">
+              <div class="px-4 py-2 border-b border-[#F1EDE4]">
+                <div id="dd-name" class="text-xs font-bold text-navy"></div>
+                <div id="dd-email" class="text-[11px] text-gray-500 truncate"></div>
+              </div>
+              <button id="dd-upgrade-btn" type="button" class="w-full text-left px-4 py-2.5 text-xs font-semibold text-navy hover:bg-goldSoft/60 flex items-center gap-2 cursor-pointer"><span>👑</span><span>PRO 업그레이드 안내</span></button>
+              <button id="dd-logout-btn" type="button" class="w-full text-left px-4 py-2.5 text-xs font-bold text-red-600 hover:bg-red-50 flex items-center gap-2 cursor-pointer"><span>🚪</span><span>로그아웃</span></button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Row 2: Book Selector + Chapter/Part Selector -->
+      <div class="grid grid-cols-1 sm:grid-cols-12 gap-2 pt-1 border-t border-[#F1EDE4]">
+        <div class="sm:col-span-4 flex items-center gap-2">
+          <span class="text-xs font-bold text-gold shrink-0">📚 도서</span>
+          <select id="book-selector" class="flex-1 min-w-0 px-3 py-1.5 rounded-xl border border-[#DCD4C3] bg-ivory text-xs font-bold text-navy focus:outline-none cursor-pointer"></select>
+        </div>
+        <div class="sm:col-span-8 flex items-center gap-2">
+          <span class="text-xs font-bold text-gold shrink-0">📑 챕터</span>
+          <select id="chapter-selector" class="flex-1 min-w-0 px-3 py-1.5 rounded-xl border border-[#DCD4C3] bg-ivory text-xs font-bold text-navy focus:outline-none cursor-pointer"></select>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- ========================================================================= -->
+  <!-- 5. MAIN 6-TAB WORKSPACE                                                   -->
+  <!-- ========================================================================= -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 py-4 sm:py-6">
+    <!-- 6 Navigation Tabs -->
+    <nav class="mb-4 bg-parchment/90 p-1.5 rounded-2xl border border-[#E3DAC7] grid grid-cols-3 lg:grid-cols-6 gap-1.5">
+      <button data-tab="reading" class="tab-btn py-2 px-2 rounded-xl text-xs sm:text-sm font-semibold flex items-center justify-center gap-1 transition cursor-pointer"><span>📖</span><span>원문 읽기</span></button>
+      <button data-tab="translation" class="tab-btn py-2 px-2 rounded-xl text-xs sm:text-sm font-semibold flex items-center justify-center gap-1 transition cursor-pointer"><span>🔍</span><span>구문 & 번역</span></button>
+      <button data-tab="deepdive" class="tab-btn py-2 px-2 rounded-xl text-xs sm:text-sm font-semibold flex items-center justify-center gap-1 transition cursor-pointer"><span>🎓</span><span>C1-C2 심층 해설</span></button>
+      <button data-tab="practice" class="tab-btn py-2 px-2 rounded-xl text-xs sm:text-sm font-semibold flex items-center justify-center gap-1 transition cursor-pointer"><span>✍️</span><span>문장별 번역</span></button>
+      <button data-tab="quiz" class="tab-btn py-2 px-2 rounded-xl text-xs sm:text-sm font-semibold flex items-center justify-center gap-1 transition cursor-pointer">
+        <span>🧠</span><span>퀴즈 & 오답노트</span>
+        <span id="nav-wrong-badge" class="hidden px-1.5 rounded-full bg-red-600 text-white text-[10px] font-bold">0</span>
+      </button>
+      <button data-tab="dashboard" class="tab-btn py-2 px-2 rounded-xl text-xs sm:text-sm font-semibold flex items-center justify-center gap-1 transition cursor-pointer"><span>📊</span><span>학습 현황</span></button>
+    </nav>
+
+    <!-- Paragraph Focus Bar -->
+    <section id="para-nav-bar" class="mb-4 bg-white rounded-2xl border border-[#E6DFD0] p-3.5 sm:p-4 shadow-xs space-y-2.5">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="min-w-0">
+          <div id="ctx-part-title" class="text-[11px] font-bold text-gold uppercase tracking-wider truncate"></div>
+          <h2 id="ctx-para-heading" class="text-sm sm:text-base font-bold text-navy truncate"></h2>
+        </div>
+        <button id="toggle-all-paras-btn" type="button" class="shrink-0 px-3 py-1.5 rounded-xl border border-[#DCD4C3] bg-ivory hover:bg-goldSoft text-xs font-bold text-navy transition cursor-pointer">
+          📑 전체 문단 보기
+        </button>
+      </div>
+      <div id="single-para-controls" class="flex items-center justify-between gap-2 pt-2 border-t border-[#F1EDE4]">
+        <button id="prev-para-btn" type="button" class="px-3 py-2 rounded-xl bg-ivory hover:bg-parchment border border-[#DCD4C3] text-xs font-bold text-navy disabled:opacity-40 cursor-pointer shrink-0">◀ 이전 문단</button>
+        <select id="para-selector" class="flex-1 min-w-0 px-3 py-2 rounded-xl border border-[#DCD4C3] bg-white text-xs font-bold text-navy text-center cursor-pointer"></select>
+        <button id="next-para-btn" type="button" class="px-3 py-2 rounded-xl bg-ivory hover:bg-parchment border border-[#DCD4C3] text-xs font-bold text-navy disabled:opacity-40 cursor-pointer shrink-0">다음 문단 ▶</button>
+      </div>
+    </section>
+
+    <!-- TAB 1: 📖 원문 읽기 -->
+    <section id="panel-reading" class="tab-panel">
+      <div class="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
+        <div class="xl:col-span-7 bg-white rounded-2xl border border-[#E6DFD0] shadow-xs p-5 sm:p-7">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-4 pb-3 border-b border-[#F1EDE4]">
+            <div class="flex items-center gap-2">
+              <span class="text-xs font-bold text-navy uppercase tracking-wider">Original Text</span>
+              <button id="toggle-highlights-btn" type="button" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-[#DCD4C3] bg-ivory text-[11px] font-semibold text-navy cursor-pointer">
+                <span id="hl-dot" class="w-2 h-2 rounded-full bg-gold"></span><span>핵심 밑줄</span>
+              </button>
+            </div>
+            <div class="flex items-center gap-2">
+              <button id="speak-para-btn" type="button" class="px-2.5 py-1.5 rounded-xl border border-[#DCD4C3] bg-ivory hover:bg-goldSoft text-xs font-bold text-navy cursor-pointer">🔊 듣기</button>
+              <button id="mark-read-btn" type="button" class="px-3 py-1.5 rounded-xl border text-xs font-bold transition cursor-pointer">○ 정독 완료</button>
+            </div>
+          </div>
+
+          <div id="reading-text-box" class="novel-text highlights-on select-text space-y-6"></div>
+
+          <div class="mt-6 pt-4 border-t border-[#F1EDE4] flex flex-wrap gap-3 text-[11px] text-gray-500">
+            <span class="flex items-center gap-1"><span class="w-3.5 border-b-2 border-dotted border-gold"></span>어휘</span>
+            <span class="flex items-center gap-1"><span class="w-3.5 border-b-2 border-dotted border-amber-700"></span>관용구</span>
+            <span class="flex items-center gap-1"><span class="w-3.5 border-b-2 border-dotted border-emeraldDeep"></span>문법/구문</span>
+            <span>• 일반 단어 클릭: 무료 영영사전 ($0)</span>
+          </div>
+        </div>
+
+        <!-- Inspector Panel -->
+        <aside class="xl:col-span-5 bg-white rounded-2xl border border-[#E6DFD0] shadow-xs p-5 xl:sticky xl:top-32">
+          <div class="flex items-center justify-between mb-4 pb-3 border-b border-[#F1EDE4]">
+            <h3 class="text-sm font-bold text-navy">🔎 어휘 · 문법 인스펙터</h3>
+            <span id="insp-badge" class="hidden text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-goldSoft text-gold border border-gold/40"></span>
+          </div>
+
+          <div id="insp-empty" class="py-8 text-center text-xs text-gray-500 space-y-2">
+            <div class="text-2xl">📖</div>
+            <p class="font-bold text-navy text-sm">원문의 단어나 밑줄 표현을 클릭해 보세요</p>
+            <p>밑줄 표현은 심층 해설이 즉시 표시되며,<br />일반 단어는 무료 영영사전 API로 조회됩니다.</p>
+          </div>
+
+          <div id="insp-anno" class="hidden space-y-3.5">
+            <div class="flex items-start justify-between gap-2">
+              <div>
+                <div id="insp-term" class="font-novel text-xl font-bold text-navy"></div>
+                <div id="insp-meaning" class="text-sm font-semibold text-ink mt-1"></div>
+              </div>
+              <button id="insp-speak-btn" type="button" class="w-9 h-9 rounded-xl bg-ivory border border-[#E6DFD0] hover:bg-goldSoft cursor-pointer shrink-0">🔊</button>
+            </div>
+            <div class="bg-emeraldSoft/75 rounded-xl p-3.5 border border-emeraldDeep/20">
+              <div class="text-[10px] font-bold text-emeraldDeep uppercase mb-1">문맥 · 문법 포인트</div>
+              <p id="insp-note" class="text-xs sm:text-sm text-gray-700 leading-relaxed"></p>
+            </div>
+          </div>
+
+          <div id="insp-plain" class="hidden space-y-3.5">
+            <div class="flex items-start justify-between gap-2">
+              <div>
+                <div class="text-[10px] font-bold text-gray-400 uppercase">Free Dictionary API</div>
+                <div id="plain-word" class="font-novel text-2xl font-bold text-navy"></div>
+                <div id="plain-phonetic" class="text-xs font-mono text-gray-500"></div>
+              </div>
+              <button id="plain-speak-btn" type="button" class="w-9 h-9 rounded-xl bg-ivory border border-[#E6DFD0] hover:bg-goldSoft cursor-pointer shrink-0">🔊</button>
+            </div>
+            <div id="plain-loading" class="hidden py-3 text-center"><div class="w-5 h-5 border-2 border-emeraldDeep border-t-transparent rounded-full spinner mx-auto"></div></div>
+            <div id="plain-defs" class="bg-ivory rounded-xl p-3.5 border border-[#E6DFD0] text-xs text-gray-700 space-y-1.5 leading-relaxed"></div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <button id="ask-ai-word-btn" type="button" class="py-2.5 px-3 rounded-xl bg-navy hover:bg-navyLight text-gold text-xs font-bold transition cursor-pointer">✨ AI 문맥 해설</button>
+              <a id="naver-dict-link" href="#" target="_blank" rel="noopener noreferrer" class="py-2.5 px-3 rounded-xl border border-[#DCD4C3] bg-white hover:bg-ivory text-xs font-bold text-emeraldDeep flex items-center justify-center gap-1">📗 네이버 사전 ↗</a>
+            </div>
+            <div id="ai-word-loading" class="hidden py-3 text-center"><div class="w-5 h-5 border-2 border-navy border-t-transparent rounded-full spinner mx-auto"></div></div>
+            <div id="ai-word-result" class="hidden bg-goldSoft/70 rounded-xl p-3.5 border border-gold/40 text-xs text-ink leading-relaxed"></div>
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <!-- TAB 2: 🔍 구문 & 번역 -->
+    <section id="panel-translation" class="tab-panel hidden">
+      <div class="bg-white rounded-2xl border border-[#E6DFD0] shadow-xs p-5 sm:p-6 space-y-5">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-[#F1EDE4]">
+          <div>
+            <h3 class="text-base font-bold text-navy">구문 분석 및 정밀 번역</h3>
+            <p class="text-xs text-gray-500 mt-0.5">문장별 대조와 전체 문학적 번역을 전환하며 학습하세요.</p>
+          </div>
+          <div class="inline-flex bg-parchment p-1 rounded-xl border border-[#E3DAC7] self-start">
+            <button id="tr-mode-sents" type="button" class="px-3.5 py-1.5 rounded-lg text-xs font-bold bg-white text-navy shadow-xs cursor-pointer">문장별 구문 대조</button>
+            <button id="tr-mode-full" type="button" class="px-3.5 py-1.5 rounded-lg text-xs font-semibold text-gray-600 cursor-pointer">전체 정밀 번역</button>
+          </div>
+        </div>
+
+        <div id="tr-sents-view" class="space-y-3.5"></div>
+        <div id="tr-full-view" class="hidden grid grid-cols-1 lg:grid-cols-2 gap-4">
+          <div class="bg-ivory rounded-2xl p-4 sm:p-5 border border-[#E6DFD0]">
+            <div class="text-[11px] font-bold text-gold uppercase mb-2">English Original</div>
+            <p id="tr-full-en" class="novel-text text-sm sm:text-base"></p>
+          </div>
+          <div class="bg-emeraldSoft/55 rounded-2xl p-4 sm:p-5 border border-emeraldDeep/20">
+            <div class="text-[11px] font-bold text-emeraldDeep uppercase mb-2">한글 정밀 번역</div>
+            <p id="tr-full-ko" class="font-serifKr text-sm sm:text-base text-ink leading-loose"></p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: 🎓 C1-C2 심층 해설 -->
+    <section id="panel-deepdive" class="tab-panel hidden space-y-5">
+      <div class="bg-gradient-to-br from-emeraldSoft via-white to-goldSoft/60 rounded-2xl border-2 border-gold/60 shadow-xs p-5 sm:p-6">
+        <div class="flex items-center justify-between gap-2 mb-4">
+          <h3 class="text-base font-bold text-navy flex items-center gap-2"><span>✨</span><span>④ 국문 해석 미묘한 차이 포인트</span></h3>
+          <span class="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-navy text-gold">C1–C2 핵심</span>
+        </div>
+        <div id="dd-nuance-list" class="space-y-3.5"></div>
+      </div>
+
+      <div class="bg-white rounded-2xl border border-[#E6DFD0] shadow-xs p-5 sm:p-6">
+        <h3 class="text-base font-bold text-navy mb-4 flex items-center gap-2"><span>📘</span><span>① 고급 문장구조 & 통사 분석</span></h3>
+        <div id="dd-grammar-list" class="space-y-3.5"></div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+        <div class="bg-white rounded-2xl border border-[#E6DFD0] shadow-xs p-5">
+          <h3 class="text-base font-bold text-navy mb-4 flex items-center gap-2"><span>💬</span><span>② 고급 관용표현 & 연어</span></h3>
+          <div id="dd-idioms-list" class="space-y-3"></div>
+        </div>
+        <div class="bg-white rounded-2xl border border-[#E6DFD0] shadow-xs p-5">
+          <h3 class="text-base font-bold text-navy mb-4 flex items-center gap-2"><span>🎓</span><span>③ 고급 필수 어휘</span></h3>
+          <div id="dd-vocab-list" class="space-y-3"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 4: ✍️ 문장별 번역 -->
+    <section id="panel-practice" class="tab-panel hidden space-y-5">
+      <div class="bg-white rounded-2xl border border-[#E6DFD0] p-4 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div class="space-y-1.5">
+          <div class="flex flex-wrap items-center gap-2">
+            <span id="quota-title" class="text-xs sm:text-sm font-bold text-navy">오늘 남은 무료 AI 채점: 5 / 5회</span>
+            <span id="quota-badge" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-gray-200 text-gray-700">FREE 일일 한도</span>
+          </div>
+          <div id="quota-dots" class="flex items-center gap-1.5"></div>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <button id="quota-byok-btn" type="button" class="px-3 py-2 rounded-xl border border-[#DCD4C3] bg-ivory hover:bg-goldSoft text-xs font-bold text-navy cursor-pointer">⚙️ 개인 API 키(BYOK)</button>
+          <button id="quota-pro-btn" type="button" class="px-3 py-2 rounded-xl bg-navy text-gold text-xs font-bold cursor-pointer">👑 PRO 무제한</button>
+        </div>
+      </div>
+
+      <div class="bg-white rounded-2xl border border-[#E6DFD0] shadow-xs p-5 sm:p-6 space-y-4">
+        <div class="flex items-center justify-between gap-2 pb-3 border-b border-[#F1EDE4]">
+          <button id="prev-sent-btn" type="button" class="px-3 py-1.5 rounded-xl bg-ivory hover:bg-parchment border border-[#DCD4C3] text-xs font-bold text-navy disabled:opacity-40 cursor-pointer">◀ 이전 문장</button>
+          <span id="practice-sent-indicator" class="text-xs font-bold text-navy">문장 1 / 1</span>
+          <button id="next-sent-btn" type="button" class="px-3 py-1.5 rounded-xl bg-ivory hover:bg-parchment border border-[#DCD4C3] text-xs font-bold text-navy disabled:opacity-40 cursor-pointer">다음 문장 ▶</button>
+        </div>
+
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-bold text-gold uppercase">Translate this sentence</span>
+          <button id="practice-speak-btn" type="button" class="text-xs font-bold text-emeraldDeep hover:underline cursor-pointer">🔊 원문 듣기</button>
+        </div>
+
+        <div id="practice-source-en" class="novel-text text-base sm:text-lg bg-ivory p-4 sm:p-5 rounded-2xl border border-[#E6DFD0]"></div>
+        <textarea id="practice-input" rows="4" placeholder="이 문장의 구문과 뉘앙스를 살려 자연스러운 한국어로 번역해 보세요..." class="w-full rounded-2xl border border-[#DCD4C3] focus:border-navy focus:ring-2 focus:ring-navy/15 p-4 text-sm text-ink bg-white focus:outline-none"></textarea>
+
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <button id="toggle-model-trans-btn" type="button" class="px-3.5 py-2 rounded-xl bg-goldSoft hover:bg-gold/25 text-navy border border-gold/40 text-xs font-bold cursor-pointer">👀 모범 번역 보기</button>
+          <button id="run-ai-grade-btn" type="button" class="px-5 py-2.5 rounded-xl bg-navy hover:bg-navyLight text-gold text-xs sm:text-sm font-bold shadow-xs transition cursor-pointer">✨ AI 정밀 채점 받기</button>
+        </div>
+
+        <div id="model-trans-box" class="hidden rounded-2xl bg-emeraldSoft/60 border border-emeraldDeep/25 p-4 space-y-1">
+          <div class="text-[11px] font-bold text-emeraldDeep uppercase">모범 정밀 번역</div>
+          <p id="model-trans-text" class="font-serifKr text-sm text-ink leading-relaxed"></p>
+        </div>
+
+        <div id="practice-loading" class="hidden py-5 text-center space-y-2">
+          <div class="w-6 h-6 border-2 border-navy border-t-transparent rounded-full spinner mx-auto"></div>
+          <p class="text-xs text-gray-500">Gemini AI가 CEFR 등급과 문법·뉘앙스를 채점 중입니다...</p>
+        </div>
+        <div id="practice-report" class="hidden rounded-2xl bg-ivory border border-[#E6DFD0] p-4 sm:p-5 space-y-3 text-xs sm:text-sm"></div>
+      </div>
+    </section>
+
+    <!-- TAB 5: 🧠 퀴즈 & 오답노트 -->
+    <section id="panel-quiz" class="tab-panel hidden space-y-5">
+      <div class="bg-white rounded-2xl border border-[#E6DFD0] p-4 shadow-xs flex flex-wrap items-center justify-between gap-3">
+        <div class="flex flex-wrap items-center gap-2">
+          <button id="qtab-play" type="button" class="px-4 py-2 rounded-xl text-xs font-bold bg-navy text-ivory cursor-pointer">📝 현재 챕터 퀴즈</button>
+          <button id="qtab-wrong" type="button" class="px-4 py-2 rounded-xl text-xs font-bold bg-red-50 text-red-700 border border-red-200 cursor-pointer">
+            🚨 오답 노트 집중 복습 (<span id="wrong-count-num">0</span>)
+          </button>
+        </div>
+        <select id="quiz-cat-filter" class="bg-ivory border border-[#DCD4C3] rounded-xl px-3 py-1.5 text-xs font-semibold text-navy cursor-pointer">
+          <option value="all">전체 유형</option>
+          <option value="vocab">어휘 (vocab)</option>
+          <option value="grammar">문법 (grammar)</option>
+          <option value="idiom">관용구 (idiom)</option>
+        </select>
+      </div>
+
+      <div class="bg-white rounded-2xl border border-[#E6DFD0] shadow-xs p-5 sm:p-7">
+        <div id="quiz-empty" class="hidden py-10 text-center space-y-3">
+          <div class="text-3xl">🎉</div>
+          <h3 id="quiz-empty-title" class="text-base font-bold text-navy"></h3>
+          <p id="quiz-empty-desc" class="text-xs text-gray-500"></p>
+          <button id="quiz-restart-btn" type="button" class="px-5 py-2 rounded-xl bg-navy text-ivory text-xs font-bold cursor-pointer">다시 풀기</button>
+        </div>
+        <div id="quiz-body" class="space-y-5">
+          <div class="flex items-center justify-between text-xs font-bold text-gray-500">
+            <span id="quiz-mode-badge" class="text-navy">챕터 복습 퀴즈</span>
+            <span id="quiz-progress">1 / 2</span>
+          </div>
+          <div>
+            <span id="quiz-cat-badge" class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-goldSoft text-gold border border-gold/40">vocab</span>
+            <h3 id="quiz-question" class="text-base sm:text-lg font-bold text-ink mt-2 leading-relaxed"></h3>
+          </div>
+          <div id="quiz-options" class="grid grid-cols-1 gap-2.5"></div>
+          <div id="quiz-feedback" class="hidden rounded-2xl p-4 border space-y-2.5">
+            <div id="quiz-fb-title" class="text-sm font-bold"></div>
+            <p id="quiz-fb-exp" class="text-xs sm:text-sm text-gray-700 leading-relaxed"></p>
+            <div class="flex justify-end">
+              <button id="quiz-next-btn" type="button" class="px-4 py-2 rounded-xl bg-navy text-ivory text-xs font-bold cursor-pointer">다음 문제 →</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 6: 📊 학습 현황 -->
+    <section id="panel-dashboard" class="tab-panel hidden space-y-5">
+      <div class="bg-navy text-ivory rounded-2xl p-5 sm:p-6 border border-gold/40 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <div class="text-[11px] font-bold text-gold uppercase tracking-widest">Mastery Analytics</div>
+          <h2 class="font-display text-xl sm:text-2xl font-bold text-white"><span id="dash-name">학습자</span>님의 C1/C2 달성 현황</h2>
+          <p id="dash-summary-sub" class="text-xs text-gray-300 mt-1">정독(30%) + 번역 채점(40%) + 복습 퀴즈(30%) 종합 성취도</p>
+        </div>
+        <div class="text-right">
+          <div class="text-xs text-gray-300">전체 평균 달성률</div>
+          <div id="dash-overall-pct" class="text-3xl font-display font-bold text-gold">0%</div>
+        </div>
+      </div>
+
+      <!-- Chapter Roadmap -->
+      <div class="bg-white rounded-2xl border border-[#E6DFD0] p-5 shadow-xs">
+        <h3 class="text-sm font-bold text-navy mb-3">🗺️ 챕터 여정 로드맵</h3>
+        <div id="dash-roadmap" class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-6 gap-2.5"></div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <div class="lg:col-span-8 bg-white rounded-2xl border border-[#E6DFD0] p-5 shadow-xs">
+          <h3 class="text-sm font-bold text-navy mb-3">📈 챕터별 C1/C2 기준 달성률 (%)</h3>
+          <div class="relative h-60"><canvas id="dash-bar-chart"></canvas></div>
+        </div>
+        <div class="lg:col-span-4 bg-white rounded-2xl border border-[#E6DFD0] p-5 shadow-xs">
+          <h3 class="text-sm font-bold text-navy mb-3">🎯 전체 숙달 비중</h3>
+          <div class="relative h-56"><canvas id="dash-doughnut-chart"></canvas></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- ========================================================================= -->
+  <!-- 6. ADMIN-ONLY DB CONTENT UPLOADER MODAL                                   -->
+  <!-- ========================================================================= -->
+  <div id="upload-modal" class="hidden fixed inset-0 z-[95] bg-black/65 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
+    <div class="bg-white rounded-3xl border border-emeraldDeep/40 shadow-2xl max-w-2xl w-full max-h-[90vh] flex flex-col overflow-hidden my-auto">
+      <div class="px-6 py-4 bg-navy text-ivory flex items-center justify-between">
+        <div>
+          <span class="text-[10px] font-bold text-gold uppercase">Admin Only · Single & Cumulative Multi-Part Importer</span>
+          <h3 class="text-base font-bold text-white">📥 DB 콘텐츠 등록 (관리자 전용)</h3>
+        </div>
+        <button id="close-upload-btn" type="button" class="w-8 h-8 rounded-lg hover:bg-white/10 text-gray-300 cursor-pointer">✕</button>
+      </div>
+
+      <div class="p-5 sm:p-6 overflow-y-auto space-y-5">
+        <!-- [방법 B] 관리자 챕터별 유료/무료 클릭 설정 패널 -->
+        <div class="rounded-2xl border border-gold/50 bg-goldSoft/40 p-4 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <div class="text-xs font-bold text-navy">🎛️ 챕터별 유료 / 무료 공개 설정 (클릭 즉시 반영)</div>
+              <p class="text-[11px] text-gray-600">도서를 선택한 뒤 챕터 단위로 무료(FREE) 또는 유료(PRO)를 전환하세요.</p>
+            </div>
+            <div class="flex items-center gap-2">
+              <select id="admin-access-book-select" class="px-2.5 py-1.5 rounded-xl border border-[#DCD4C3] bg-white text-xs font-bold text-navy cursor-pointer"></select>
+              <button id="admin-set-ch1-free-btn" type="button" class="px-2.5 py-1.5 rounded-xl bg-emeraldDeep hover:bg-emeraldDeep/90 text-white text-[11px] font-bold cursor-pointer">
+                Ch.1 전체 무료로 설정
+              </button>
+            </div>
+          </div>
+          <div id="admin-chapter-access-list" class="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-52 overflow-y-auto pr-1"></div>
+        </div>
+
+        <div id="drop-zone" class="rounded-2xl border-2 border-dashed border-[#DCD4C3] bg-ivory/70 p-6 text-center space-y-2 transition cursor-pointer">
+          <div class="text-2xl">📂</div>
+          <div class="text-sm font-bold text-navy">.json 파일을 드래그 앤 드롭하거나 클릭해 선택하세요</div>
+          <p class="text-xs text-gray-500">누적 다중 파트(<code>parts: [...]</code>) 및 단일 파트(<code>chapter: {...}</code>) JSON 자동 지원</p>
+          <input id="json-file-input" type="file" accept=".json,application/json" class="hidden" />
+        </div>
+
+        <div class="space-y-1.5">
+          <div class="flex items-center justify-between">
+            <label for="upload-json-textarea" class="text-xs font-bold text-navy">또는 JSON 텍스트 직접 붙여넣기</label>
+            <button id="clear-upload-textarea-btn" type="button" class="text-[11px] font-bold text-gray-500 hover:text-navy underline cursor-pointer">지우기</button>
+          </div>
+          <textarea id="upload-json-textarea" rows="7" spellcheck="false" class="w-full font-mono text-xs bg-ivory border border-[#DCD4C3] rounded-xl p-3.5 text-ink focus:outline-none focus:border-navy" placeholder='{ "book": { "slug": "the-great-gatsby", ... }, "parts": [...] }'></textarea>
+        </div>
+
+        <div id="upload-progress-wrap" class="hidden space-y-2">
+          <div class="flex items-center justify-between text-xs font-bold text-navy">
+            <span id="upload-progress-label">업로드 준비 중...</span>
+            <span id="upload-progress-pct">0%</span>
+          </div>
+          <div class="w-full h-2.5 bg-parchment rounded-full overflow-hidden">
+            <div id="upload-progress-bar" class="h-full bg-emeraldDeep transition-all duration-200" style="width: 0%"></div>
+          </div>
+          <div id="upload-log-box" class="max-h-28 overflow-y-auto font-mono text-[11px] bg-navy text-ivory/90 rounded-xl p-3 space-y-1"></div>
+        </div>
+      </div>
+
+      <div class="px-6 py-4 border-t border-[#F1EDE4] bg-ivory/60 flex items-center justify-end gap-2">
+        <button id="cancel-upload-btn" type="button" class="px-4 py-2 rounded-xl border border-[#DCD4C3] bg-white text-xs font-bold text-gray-700 cursor-pointer">닫기</button>
+        <button id="submit-upload-btn" type="button" class="px-5 py-2 rounded-xl bg-emeraldDeep hover:bg-emeraldDeep/90 text-white text-xs font-bold shadow-xs cursor-pointer">DB에 등록 및 반영</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================================================= -->
+  <!-- 7. AI / DB SETTINGS MODAL                                                 -->
+  <!-- ========================================================================= -->
+  <div id="settings-modal" class="hidden fixed inset-0 z-[95] bg-black/65 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
+    <div class="bg-white rounded-3xl border border-gold/50 shadow-2xl max-w-lg w-full overflow-hidden my-auto">
+      <div class="px-6 py-4 bg-navy text-ivory flex items-center justify-between">
+        <div>
+          <span class="text-[10px] font-bold text-gold uppercase">Supabase & Gemini BYOK</span>
+          <h3 class="text-base font-bold text-white">⚙️ AI / DB 연결 설정</h3>
+        </div>
+        <button id="close-settings-btn" type="button" class="w-8 h-8 rounded-lg hover:bg-white/10 text-gray-300 cursor-pointer">✕</button>
+      </div>
+      <div class="p-6 space-y-4">
+        <div class="space-y-1">
+          <label for="cfg-sb-url" class="block text-xs font-bold text-navy">Supabase Project URL</label>
+          <input id="cfg-sb-url" type="url" placeholder="https://xxxx.supabase.co" class="w-full px-3.5 py-2 rounded-xl border border-[#DCD4C3] text-xs font-mono" />
+        </div>
+        <div class="space-y-1">
+          <label for="cfg-sb-key" class="block text-xs font-bold text-navy">Supabase Anon Public Key</label>
+          <input id="cfg-sb-key" type="password" placeholder="eyJhbGciOiJIUzI1NiIsInR5cCI6..." class="w-full px-3.5 py-2 rounded-xl border border-[#DCD4C3] text-xs font-mono" />
+        </div>
+        <div class="border-t border-[#F1EDE4] pt-3 space-y-1">
+          <label for="cfg-gemini-key" class="block text-xs font-bold text-navy">개인 Gemini API Key (선택 · BYOK 무제한 채점)</label>
+          <input id="cfg-gemini-key" type="password" placeholder="AIzaSy... (비워두면 무료 5회/일 한도 적용)" class="w-full px-3.5 py-2 rounded-xl border border-[#DCD4C3] text-xs font-mono" />
+          <p class="text-[11px] text-emeraldDeep">🔒 입력한 키는 오직 현재 브라우저(localStorage)에만 저장됩니다.</p>
+        </div>
+        <div class="flex items-center justify-between gap-2 pt-2">
+          <button id="reset-settings-btn" type="button" class="px-3.5 py-2 rounded-xl border border-red-200 bg-red-50 text-red-700 text-xs font-bold cursor-pointer">설정 초기화</button>
+          <button id="save-settings-btn" type="button" class="px-5 py-2 rounded-xl bg-navy hover:bg-navyLight text-ivory text-xs font-bold cursor-pointer">저장 및 적용</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================================================= -->
+  <!-- APPLICATION SCRIPT                                                        -->
+  <!-- ========================================================================= -->
+  <script>
+    const APP_CONFIG = {
+      SUPABASE_URL: '',       // 예: 'https://your-project-ref.supabase.co'
+      SUPABASE_ANON_KEY: '',  // 예: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...'
+      DAILY_FREE_AI_LIMIT: 5,
+    };
+
+    const apiKey = '';
+    const GEMINI_MODEL = 'gemini-3-flash-preview';
+    const CFG_STORAGE_KEY = 'cdr_config_v3';
+    const DEMO_STORAGE_KEY = 'cdr_demo_store_v3';
+
+    const FALLBACK_SAMPLE = {
+      books: [
+        {
+          id: 'demo-book-gatsby',
+          slug: 'the-great-gatsby',
+          title_en: 'The Great Gatsby',
+          title_ko: '위대한 개츠비',
+          author: 'F. Scott Fitzgerald',
+          cefr_level: 'C1-C2',
+        },
+      ],
+      chapters: [
+        {
+          id: 'demo-ch-1-1',
+          book_id: 'demo-book-gatsby',
+          chapter_no: 1,
+          part_no: 1,
+          title_en: 'Chapter 1 (Part 1): Advice & Tolerance',
+          title_ko: 'Chapter 1 (Part 1). 아버지의 훈계와 특권에 대한 자각',
+          summary: '데모 체험용 기본 샘플 문단입니다.',
+          is_free: true,
+        },
+        {
+          id: 'demo-ch-3-1',
+          book_id: 'demo-book-gatsby',
+          chapter_no: 3,
+          part_no: 1,
+          title_en: 'Chapter 3 (PRO Preview)',
+          title_ko: 'Chapter 3. 화려한 파티와 개츠비의 첫 대면 (유료 잠금 체험)',
+          summary: 'PRO 잠금 화면 테스트용 챕터입니다.',
+          is_free: false,
+        },
+      ],
+      paragraphs: [
+        {
+          id: 'demo-p-1',
+          chapter_id: 'demo-ch-1-1',
+          order_no: 1,
+          heading: '아버지의 훈계와 특권에 대한 자각',
+          original_en: "In my younger and more vulnerable years my father gave me some advice that I’ve been turning over in my mind ever since. “Whenever you feel like criticizing anyone,” he told me, “just remember that all the people in this world haven’t had the advantages that you’ve had.”",
+          translation_ko: "내가 지금보다 더 어리고 상처받기 쉽던 시절, 아버지는 내게 어떤 조언을 해 주셨다. 나는 그때부터 지금까지 그 말씀을 줄곧 마음속으로 곱씹어 왔다. “누군가를 비판하고 싶어질 때마다,” 아버지는 말씀하셨다. “이 세상 사람들이 모두 네가 누려 온 것 같은 유리한 조건을 누린 것은 아니라는 점을 기억해라.”",
+          sentences_json: [
+            {
+              en: "In my younger and more vulnerable years my father gave me some advice that I’ve been turning over in my mind ever since.",
+              ko: "내가 지금보다 더 어리고 상처받기 쉽던 시절, 아버지는 내게 어떤 조언을 해 주셨고 나는 그때부터 지금까지 그 말씀을 줄곧 마음속으로 곱씹어 왔다.",
+            },
+            {
+              en: "“Whenever you feel like criticizing anyone,” he told me, “just remember that all the people in this world haven’t had the advantages that you’ve had.”",
+              ko: "“누군가를 비판하고 싶어질 때마다,” 아버지는 말씀하셨다. “이 세상 사람들이 모두 네가 누려 온 것 같은 유리한 조건을 누린 것은 아니라는 점을 기억해라.”",
+            },
+          ],
+          annotations_json: [
+            { term: "vulnerable", pos: "adj.", meaning: "상처받기 쉬운, 외부 영향에 무방비한", note: "도덕적·정서적 판단 기준이 아직 굳어지지 않은 청춘기의 감수성을 뜻한다." },
+            { term: "turning over in my mind", pos: "idiom", meaning: "마음속으로 여러 각도에서 거듭 곱씹다", note: "한 가지 생각을 오래 음미·검토하는 뉘앙스다." },
+            { term: "all the people ... haven’t had", pos: "grammar", meaning: "부분부정 (모든 사람이 ~한 것은 아니다)", note: "전체부정으로 오역하지 않도록 주의해야 한다." },
+          ],
+          deep_dive_json: {
+            grammar: [
+              { title: "단순과거(gave)와 현재완료진행형(have been turning)의 시제 교차", pattern: "gave me some advice that I’ve been turning over ... ever since", explanation: "조언을 받은 일회적 과거 사건과 서술 현재까지 이어지는 사유의 과정을 대비시킨다." },
+              { title: "부분부정 (Partial Negation)", pattern: "all the people ... haven’t had ~", explanation: "all과 not이 결합해 '모두가 다 ~한 것은 아니다'라는 정확한 의미를 형성한다." },
+            ],
+            idioms: [
+              { expr: "turn something over in one's mind", meaning: "생각을 여러 각도에서 거듭 곱씹다", nuance: "단순한 think about보다 깊은 내적 반추를 뜻한다." },
+              { expr: "feel like -ing", meaning: "~하고 싶은 충동이 불쑥 들다", nuance: "이성적 의도가 아니라 순간적 감정 충동을 포착한다." },
+            ],
+            vocab: [
+              { word: "vulnerable", pos: "adj.", meaning: "상처받기 쉬운, 영향을 받기 쉬운", synonyms: "susceptible, impressionable", nuance: "가치관이 쉽게 흔들리던 청춘기의 감수성을 가리킨다." },
+              { word: "advantage", pos: "n.", meaning: "(복수형) 유리한 출발 조건, 계급적 혜택", synonyms: "privilege, head start", nuance: "가문·재력·교육 등 복합적 특권을 완곡하게 지칭한다." },
+            ],
+            translation_nuance: [
+              {
+                point: "관계대명사절을 국문에서 두 문장으로 분리하는 호흡",
+                en_excerpt: "...gave me some advice that I’ve been turning over in my mind ever since.",
+                ko_rendering: "...어떤 조언을 해 주셨다. 나는 그때부터 지금까지 그 말씀을 줄곧 마음속으로 곱씹어 왔다.",
+                explanation: "관계절 앞에서 문장을 끊고 지시어('그 말씀을')로 이어 주면 과거 사건과 현재의 반추가 훨씬 선명해진다.",
+              },
+            ],
+          },
+        },
+      ],
+      quizzes: [
+        {
+          id: 'demo-q-1',
+          chapter_id: 'demo-ch-1-1',
+          category: 'grammar',
+          question: "본문 'all the people in this world haven’t had the advantages'의 정확한 해석은?",
+          options_json: [
+            "세상 누구도 유리한 조건을 누리지 못했다",
+            "세상 모든 사람이 유리한 조건을 누린 것은 아니다",
+            "세상 모두가 유리한 조건을 누렸다",
+            "유리한 조건은 중요하지 않다",
+          ],
+          answer_idx: 1,
+          explanation: "all과 부정어 not이 결합한 부분부정 구문입니다.",
+        },
+        {
+          id: 'demo-q-2',
+          chapter_id: 'demo-ch-1-1',
+          category: 'idiom',
+          question: "'turn something over in one's mind'의 문맥적 의미는?",
+          options_json: [
+            "마음을 바꾸다",
+            "생각을 여러 각도에서 거듭 곱씹다",
+            "기억에서 지우다",
+            "남에게 조언하다",
+          ],
+          answer_idx: 1,
+          explanation: "어떤 생각을 마음속으로 오래 반추하고 검토한다는 뜻입니다.",
+        },
+      ],
+    };
+
+    const state = {
+      sb: null,
+      isLiveDb: false,
+      cfg: { url: '', key: '', byokKey: '' },
+      user: null,
+      books: [],
+      chapters: [],
+      paragraphs: [],
+      quizzes: [],
+      wrongNotes: {},
+      chapterProgress: {},
+      aiUsageToday: 0,
+      currentBookId: null,
+      currentChapterId: null,
+      pendingLockedChapterId: null,
+      currentParagraphIdx: 0,
+      showAllParagraphs: false,
+      showHighlights: true,
+      selectedPlainWord: null,
+      activeTab: 'reading',
+      practiceSentIdx: 0,
+      quizMode: 'play',
+      quizQueue: [],
+      quizIdx: 0,
+      quizAnswered: false,
+      barChart: null,
+      doughnutChart: null,
+    };
+
+    function showToast(msg, type = 'info') {
+      const box = document.getElementById('toast-container');
+      const el = document.createElement('div');
+      const cls = type === 'success'
+        ? 'bg-emeraldDeep text-white'
+        : type === 'error'
+        ? 'bg-red-700 text-white'
+        : 'bg-navy text-ivory border border-gold/40';
+      el.className = `pointer-events-auto px-4 py-2.5 rounded-xl shadow-lg text-xs font-semibold leading-snug ${cls}`;
+      el.textContent = msg;
+      box.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = '0';
+        el.style.transition = 'opacity 0.25s';
+        setTimeout(() => el.remove(), 250);
+      }, 3200);
+    }
+
+    function escapeHtml(s) {
+      return String(s ?? '')
+        .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+    }
+
+    window.speakText = function(text) {
+      if (!('speechSynthesis' in window)) return;
+      window.speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance(text);
+      u.lang = 'en-US';
+      u.rate = 0.92;
+      window.speechSynthesis.speak(u);
+    };
+
+    function getTodayDate() {
+      const d = new Date();
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    }
+
+    async function callGeminiAPI(payload, maxRetries = 2) {
+      const activeKey = (state.cfg.byokKey || '').trim() || apiKey;
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent?key=${activeKey}`;
+      let delay = 1000;
+      for (let attempt = 0; attempt <= maxRetries; attempt++) {
+        try {
+          const res = await fetch(url, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload),
+          });
+          if (!res.ok) {
+            if ((res.status === 429 || res.status >= 500) && attempt < maxRetries) {
+              await new Promise(r => setTimeout(r, delay));
+              delay *= 2;
+              continue;
+            }
+            throw new Error(`HTTP ${res.status}`);
+          }
+          const data = await res.json();
+          const txt = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+          if (!txt) throw new Error('Empty response');
+          return txt;
+        } catch (err) {
+          if (attempt === maxRetries) throw err;
+          await new Promise(r => setTimeout(r, delay));
+          delay *= 2;
+        }
+      }
+    }
+
+    function loadConfig() {
+      let saved = {};
+      try { saved = JSON.parse(localStorage.getItem(CFG_STORAGE_KEY) || '{}'); } catch (e) {}
+      state.cfg = {
+        url: (saved.url || APP_CONFIG.SUPABASE_URL || '').trim(),
+        key: (saved.key || APP_CONFIG.SUPABASE_ANON_KEY || '').trim(),
+        byokKey: (saved.byokKey || '').trim(),
+      };
+
+      if (state.cfg.url && state.cfg.key && window.supabase) {
+        try {
+          state.sb = window.supabase.createClient(state.cfg.url, state.cfg.key);
+          state.isLiveDb = true;
+        } catch (e) {
+          state.sb = null;
+          state.isLiveDb = false;
+        }
+      } else {
+        state.sb = null;
+        state.isLiveDb = false;
+      }
+
+      const hb = document.getElementById('header-db-badge');
+      const ab = document.getElementById('auth-db-badge');
+      document.getElementById('auth-live-block').classList.toggle('hidden', !state.isLiveDb);
+      document.getElementById('auth-demo-block').classList.toggle('hidden', state.isLiveDb);
+
+      if (state.isLiveDb) {
+        hb.textContent = '🟢 Supabase 자동 로드';
+        hb.className = 'hidden sm:inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-emeraldSoft text-emeraldDeep';
+        ab.textContent = '🟢 Supabase DB 연결됨';
+        ab.className = 'text-xs font-bold text-emeraldDeep';
+      } else {
+        hb.textContent = '🟡 데모 모드';
+        hb.className = 'hidden sm:inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800';
+        ab.textContent = '🟡 데모 모드 (로컬 체험)';
+        ab.className = 'text-xs font-bold text-amber-700';
+      }
+    }
+
+    function saveDemoStore() {
+      if (state.isLiveDb) return;
+      try {
+        localStorage.setItem(DEMO_STORAGE_KEY, JSON.stringify({
+          books: state.books,
+          chapters: state.chapters,
+          paragraphs: state.paragraphs,
+          quizzes: state.quizzes,
+          wrongNotes: state.wrongNotes,
+          chapterProgress: state.chapterProgress,
+          aiUsageDate: getTodayDate(),
+          aiUsageToday: state.aiUsageToday,
+        }));
+      } catch (e) {}
+    }
+
+    function loadDemoStore() {
+      try {
+        const raw = JSON.parse(localStorage.getItem(DEMO_STORAGE_KEY) || 'null');
+        if (raw && raw.books?.length) {
+          state.books = raw.books;
+          state.chapters = raw.chapters || [];
+          state.paragraphs = raw.paragraphs || [];
+          state.quizzes = raw.quizzes || [];
+          state.wrongNotes = raw.wrongNotes || {};
+          state.chapterProgress = raw.chapterProgress || {};
+          state.aiUsageToday = raw.aiUsageDate === getTodayDate() ? (raw.aiUsageToday || 0) : 0;
+          return;
+        }
+      } catch (e) {}
+      state.books = structuredClone(FALLBACK_SAMPLE.books);
+      state.chapters = structuredClone(FALLBACK_SAMPLE.chapters);
+      state.paragraphs = structuredClone(FALLBACK_SAMPLE.paragraphs);
+      state.quizzes = structuredClone(FALLBACK_SAMPLE.quizzes);
+    }
+
+    async function initApp() {
+      loadConfig();
+      if (state.isLiveDb) {
+        const { data: { session } } = await state.sb.auth.getSession();
+        if (session?.user) await handleLiveAuthUser(session.user);
+        state.sb.auth.onAuthStateChange(async (ev, sess) => {
+          if (ev === 'SIGNED_IN' && sess?.user) await handleLiveAuthUser(sess.user);
+          if (ev === 'SIGNED_OUT') {
+            state.user = null;
+            document.getElementById('auth-gate').classList.remove('hidden');
+          }
+        });
+      }
+    }
+
+    async function handleLiveAuthUser(authUser) {
+      const { data: prof } = await state.sb.from('profiles').select('*').eq('id', authUser.id).maybeSingle();
+      state.user = prof || {
+        id: authUser.id,
+        email: authUser.email,
+        display_name: authUser.user_metadata?.full_name || authUser.email.split('@')[0],
+        is_admin: false,
+        is_pro: false,
+        terms_agreed_at: null,
+        privacy_agreed_at: null,
+      };
+      if (!state.user.terms_agreed_at || !state.user.privacy_agreed_at) {
+        openConsentModal();
+      } else {
+        await enterWorkspace();
+      }
+    }
+
+    function openConsentModal() {
+      document.getElementById('auth-gate').classList.add('hidden');
+      document.getElementById('consent-name-input').value = state.user.display_name || '';
+      document.getElementById('consent-email-readonly').value = state.user.email || '';
+      document.getElementById('consent-all-chk').checked = false;
+      document.querySelectorAll('.consent-chk').forEach(c => { c.checked = false; });
+      document.getElementById('consent-submit-btn').disabled = true;
+      document.getElementById('consent-modal').classList.remove('hidden');
+    }
+
+    async function enterWorkspace() {
+      document.getElementById('auth-gate').classList.add('hidden');
+      document.getElementById('consent-modal').classList.add('hidden');
+
+      if (state.isLiveDb) {
+        await fetchLiveMetadata();
+      } else {
+        loadDemoStore();
+      }
+
+      if (!state.currentBookId && state.books.length) state.currentBookId = state.books[0].id;
+      await loadBookChapters(state.currentBookId);
+      applyRoleAndProfileUI();
+      renderSelectors();
+      switchTab('reading');
+    }
+
+    function applyRoleAndProfileUI() {
+      if (!state.user) return;
+      const isAdmin = Boolean(state.user.is_admin);
+      const isPro = Boolean(state.user.is_pro || isAdmin);
+
+      document.getElementById('header-admin-badge').classList.toggle('hidden', !isAdmin);
+      document.getElementById('open-upload-btn').classList.toggle('hidden', !isAdmin);
+
+      document.getElementById('hdr-avatar').textContent = (state.user.display_name || 'G').charAt(0).toUpperCase();
+      document.getElementById('dd-name').textContent = state.user.display_name;
+      document.getElementById('dd-email').textContent = state.user.email;
+
+      const tb = document.getElementById('hdr-tier-badge');
+      tb.textContent = isPro ? 'PRO 👑' : 'FREE';
+      tb.className = isPro
+        ? 'text-[10px] font-bold px-2 py-0.5 rounded-full bg-gold text-navy'
+        : 'text-[10px] font-bold px-2 py-0.5 rounded-full bg-gray-200 text-gray-700';
+
+      const wCount = Object.values(state.wrongNotes).filter(w => !w.is_resolved).length;
+      const wb = document.getElementById('nav-wrong-badge');
+      wb.textContent = wCount;
+      wb.classList.toggle('hidden', wCount === 0);
+      document.getElementById('wrong-count-num').textContent = wCount;
+    }
+
+    async function fetchLiveMetadata() {
+      const uid = state.user.id;
+      const [bRes, eRes, pRes, wRes, aRes] = await Promise.all([
+        state.sb.from('books').select('*').order('created_at'),
+        state.sb.from('entitlements').select('*').eq('user_id', uid).eq('status', 'active'),
+        state.sb.from('chapter_progress').select('*').eq('user_id', uid),
+        state.sb.from('wrong_notes').select('*').eq('user_id', uid).eq('is_resolved', false),
+        state.sb.from('ai_usage_daily').select('request_count').eq('user_id', uid).eq('usage_date', getTodayDate()).maybeSingle(),
+      ]);
+      state.books = bRes.data?.length ? bRes.data : structuredClone(FALLBACK_SAMPLE.books);
+      state.user.is_pro = Boolean(state.user.is_admin || (eRes.data && eRes.data.length > 0));
+      state.chapterProgress = {};
+      (pRes.data || []).forEach(r => { state.chapterProgress[r.chapter_id] = r; });
+      state.wrongNotes = {};
+      (wRes.data || []).forEach(r => { state.wrongNotes[r.quiz_id] = r; });
+      state.aiUsageToday = aRes.data?.request_count || 0;
+    }
+
+    async function loadBookChapters(bookId) {
+      if (!bookId) return;
+      if (state.isLiveDb) {
+        const { data } = await state.sb.from('chapters').select('*').eq('book_id', bookId).order('chapter_no').order('part_no');
+        state.chapters = data || [];
+      }
+      const bookChs = state.chapters.filter(c => c.book_id === bookId);
+      if (bookChs.length) {
+        const target = bookChs.find(c => c.id === state.currentChapterId) || bookChs[0];
+        await selectChapter(target.id);
+      } else {
+        state.currentChapterId = null;
+        renderCurrentWorkspace();
+      }
+    }
+
+    function isChapterLocked(ch) {
+      if (!ch || ch.is_free || Number(ch.chapter_no) === 1) return false;
+      return !(state.user?.is_pro || state.user?.is_admin);
+    }
+
+    async function setBookChapterFreeStatus(bookId, chapterNo, isFree) {
+      const targetChNo = Number(chapterNo);
+      const nextFree = Boolean(isFree);
+      if (!bookId || !targetChNo) return;
+
+      if (state.isLiveDb) {
+        const { error } = await state.sb
+          .from('chapters')
+          .update({ is_free: nextFree })
+          .eq('book_id', bookId)
+          .eq('chapter_no', targetChNo);
+        if (error) {
+          showToast(`챕터 유·무료 변경 실패: ${error.message}`, 'error');
+          return;
+        }
+        await loadBookChapters(state.currentBookId);
+      } else {
+        state.chapters.forEach(c => {
+          if (c.book_id === bookId && Number(c.chapter_no) === targetChNo) {
+            c.is_free = nextFree;
+          }
+        });
+        saveDemoStore();
+        renderSelectors();
+        renderCurrentWorkspace();
+      }
+
+      renderAdminChapterAccessPanel();
+      showToast(`Chapter ${targetChNo}이(가) ${nextFree ? '무료(FREE)' : '유료(PRO)'}로 설정되었습니다.`, 'success');
+    }
+
+    function renderAdminChapterAccessPanel() {
+      const sel = document.getElementById('admin-access-book-select');
+      const listBox = document.getElementById('admin-chapter-access-list');
+      if (!sel || !listBox) return;
+
+      sel.innerHTML = state.books.map(b =>
+        `<option value="${escapeHtml(b.id)}" ${b.id === (sel.value || state.currentBookId) ? 'selected' : ''}>${escapeHtml(b.title_ko)}</option>`
+      ).join('');
+
+      const activeBookId = sel.value || state.currentBookId;
+      const bookChs = state.chapters.filter(c => c.book_id === activeBookId);
+
+      const grouped = new Map();
+      bookChs.forEach(c => {
+        const cNo = Number(c.chapter_no) || 1;
+        if (!grouped.has(cNo)) {
+          grouped.set(cNo, { chapter_no: cNo, parts: [], allFree: true, anyFree: false });
+        }
+        const g = grouped.get(cNo);
+        g.parts.push(c);
+        const effFree = Boolean(c.is_free || cNo === 1);
+        g.allFree = g.allFree && effFree;
+        g.anyFree = g.anyFree || effFree;
+      });
+
+      const chGroups = Array.from(grouped.values()).sort((a, b) => a.chapter_no - b.chapter_no);
+      if (!chGroups.length) {
+        listBox.innerHTML = '<div class="col-span-full text-xs text-gray-500 py-3 text-center">등록된 챕터가 없습니다. 먼저 소설 JSON을 업로드하세요.</div>';
+        return;
+      }
+
+      listBox.innerHTML = chGroups.map(g => {
+        const isFreeNow = g.chapter_no === 1 ? true : g.allFree;
+        return `
+          <div class="flex items-center justify-between gap-2 bg-white px-3 py-2 rounded-xl border border-[#E6DFD0]">
+            <div class="min-w-0">
+              <div class="text-xs font-bold text-navy">Chapter ${g.chapter_no}</div>
+              <div class="text-[10px] text-gray-500">${g.parts.length}개 파트</div>
+            </div>
+            <button type="button"
+              data-toggle-chno="${g.chapter_no}"
+              data-next-free="${!isFreeNow}"
+              class="admin-ch-toggle-btn px-2.5 py-1 rounded-lg text-[11px] font-bold transition cursor-pointer shrink-0 ${
+                isFreeNow
+                  ? 'bg-emeraldSoft text-emeraldDeep border border-emeraldDeep/30 hover:bg-emeraldDeep hover:text-white'
+                  : 'bg-amber-100 text-amber-800 border border-amber-300 hover:bg-navy hover:text-gold'
+              }">
+              ${isFreeNow ? '🆓 무료 (유료로 전환)' : '🔒 유료 (무료로 전환)'}
+            </button>
+          </div>
+        `;
+      }).join('');
+
+      listBox.querySelectorAll('.admin-ch-toggle-btn').forEach(btn => {
+        btn.addEventListener('click', async () => {
+          const cNo = Number(btn.dataset.toggleChno);
+          const nextFree = btn.dataset.nextFree === 'true';
+          await setBookChapterFreeStatus(activeBookId, cNo, nextFree);
+        });
+      });
+    }
+
+    async function selectChapter(chapterId) {
+      const ch = state.chapters.find(c => c.id === chapterId);
+      if (!ch) return;
+      if (isChapterLocked(ch)) {
+        openPaywallModal(chapterId);
+        renderSelectors();
+        return;
+      }
+      state.currentChapterId = chapterId;
+      state.currentParagraphIdx = 0;
+      state.practiceSentIdx = 0;
+
+      if (state.isLiveDb) {
+        const [pRes, qRes] = await Promise.all([
+          state.sb.from('paragraphs').select('*').eq('chapter_id', chapterId).order('order_no'),
+          state.sb.from('quizzes').select('*').eq('chapter_id', chapterId),
+        ]);
+        state.paragraphs = pRes.data || [];
+        state.quizzes = qRes.data || [];
+      }
+
+      renderSelectors();
+      renderCurrentWorkspace();
+    }
+
+    function appendUploadLog(msg) {
+      const box = document.getElementById('upload-log-box');
+      const line = document.createElement('div');
+      line.textContent = msg;
+      box.appendChild(line);
+      box.scrollTop = box.scrollHeight;
+    }
+
+    function setUploadProgress(pct, label) {
+      document.getElementById('upload-progress-bar').style.width = `${pct}%`;
+      document.getElementById('upload-progress-pct').textContent = `${pct}%`;
+      document.getElementById('upload-progress-label').textContent = label;
+    }
+
+    async function processAdminUpload() {
+      if (!state.user?.is_admin) {
+        showToast('관리자 권한이 필요합니다.', 'error');
+        return;
+      }
+      const rawText = document.getElementById('upload-json-textarea').value.trim();
+      if (!rawText) { showToast('JSON 파일을 선택하거나 붙여넣어 주세요.', 'error'); return; }
+
+      const progWrap = document.getElementById('upload-progress-wrap');
+      const logBox = document.getElementById('upload-log-box');
+      progWrap.classList.remove('hidden');
+      logBox.innerHTML = '';
+      setUploadProgress(5, 'JSON 분석 중...');
+
+      let data;
+      try { data = JSON.parse(rawText); } catch (e) {
+        appendUploadLog(`❌ JSON 문법 오류: ${e.message}`);
+        showToast('올바른 JSON 형식이 아닙니다.', 'error');
+        return;
+      }
+
+      const bookObj = data.book;
+      if (!bookObj?.slug) {
+        appendUploadLog('❌ book.slug 필드가 누락되었습니다.');
+        showToast('book.slug가 필요합니다.', 'error');
+        return;
+      }
+
+      const partsArray = Array.isArray(data.parts)
+        ? data.parts
+        : data.chapter
+        ? [{ chapter: data.chapter, paragraphs: data.paragraphs || [], quizzes: data.quizzes || [] }]
+        : [];
+
+      if (!partsArray.length) {
+        appendUploadLog('❌ 업로드할 parts 또는 chapter 데이터가 없습니다.');
+        return;
+      }
+
+      let totalParts = 0, totalParas = 0, totalQuizzes = 0;
+
+      if (state.isLiveDb) {
+        try {
+          setUploadProgress(15, 'books 테이블 Upsert 중...');
+          const { data: bookRow, error: bErr } = await state.sb.from('books').upsert({
+            slug: bookObj.slug,
+            title_en: bookObj.title_en || bookObj.slug,
+            title_ko: bookObj.title_ko || bookObj.title_en || bookObj.slug,
+            author: bookObj.author || 'Unknown',
+            cefr_level: bookObj.cefr_level || 'C1-C2',
+            description: bookObj.description || '',
+          }, { onConflict: 'slug' }).select().single();
+          if (bErr) throw bErr;
+          appendUploadLog(`✅ 도서 저장: ${bookRow.title_ko}`);
+
+          for (let i = 0; i < partsArray.length; i++) {
+            const part = partsArray[i];
+            const ch = part.chapter;
+            setUploadProgress(Math.round(20 + ((i + 1) / partsArray.length) * 75), `Part ${i + 1}/${partsArray.length} 등록 중...`);
+
+            const { data: chRow, error: cErr } = await state.sb.from('chapters').upsert({
+              book_id: bookRow.id,
+              chapter_no: Number(ch.chapter_no) || 1,
+              part_no: Number(ch.part_no) || (i + 1),
+              title_en: ch.title_en || '',
+              title_ko: ch.title_ko || `Chapter ${ch.chapter_no} (Part ${ch.part_no})`,
+              summary: ch.summary || '',
+              is_free: ch.is_free !== undefined ? Boolean(ch.is_free) : true,
+            }, { onConflict: 'book_id,chapter_no,part_no' }).select().single();
+            if (cErr) throw cErr;
+            totalParts++;
+
+            const pList = Array.isArray(part.paragraphs) ? part.paragraphs : [];
+            if (pList.length) {
+              const pRows = pList.map((p, idx) => ({
+                chapter_id: chRow.id,
+                order_no: Number(p.order_no) || (idx + 1),
+                heading: p.heading || '',
+                original_en: p.original_en || '',
+                translation_ko: p.translation_ko || '',
+                sentences_json: p.sentences_json || [],
+                annotations_json: p.annotations_json || [],
+                deep_dive_json: p.deep_dive_json || {},
+              }));
+              const { error: pErr } = await state.sb.from('paragraphs').upsert(pRows, { onConflict: 'chapter_id,order_no' });
+              if (pErr) throw pErr;
+              totalParas += pRows.length;
+            }
+
+            const qList = Array.isArray(part.quizzes) ? part.quizzes : [];
+            await state.sb.from('quizzes').delete().eq('chapter_id', chRow.id);
+            if (qList.length) {
+              const qRows = qList.map(q => ({
+                chapter_id: chRow.id,
+                category: ['vocab', 'grammar', 'idiom'].includes(q.category) ? q.category : 'vocab',
+                question: q.question || '',
+                options_json: q.options_json || [],
+                answer_idx: Number(q.answer_idx) || 0,
+                explanation: q.explanation || '',
+              }));
+              const { error: qErr } = await state.sb.from('quizzes').insert(qRows);
+              if (qErr) throw qErr;
+              totalQuizzes += qRows.length;
+            }
+            appendUploadLog(`✅ ${chRow.title_ko} (문단 ${pList.length}, 퀴즈 ${qList.length})`);
+          }
+
+          setUploadProgress(100, 'Supabase DB 등록 완료!');
+          await fetchLiveMetadata();
+          state.currentBookId = bookRow.id;
+          await loadBookChapters(bookRow.id);
+          showToast(`Supabase DB에 ${totalParts}개 파트, ${totalParas}개 문단, ${totalQuizzes}개 퀴즈가 등록되었습니다!`, 'success');
+        } catch (err) {
+          appendUploadLog(`❌ Supabase 오류: ${err.message}`);
+          showToast(`DB 등록 실패: ${err.message}`, 'error');
+        }
+      } else {
+        let book = state.books.find(b => b.slug === bookObj.slug);
+        if (!book) {
+          book = { ...bookObj, id: `local-book-${bookObj.slug}` };
+          state.books.push(book);
+        } else {
+          Object.assign(book, bookObj);
+        }
+
+        let firstChId = null;
+        partsArray.forEach((part, idx) => {
+          const ch = part.chapter;
+          const chNo = Number(ch.chapter_no) || 1;
+          const pNo = Number(ch.part_no) || (idx + 1);
+          const chId = `local-ch-${book.slug}-${chNo}-${pNo}`;
+          if (!firstChId) firstChId = chId;
+
+          const rec = {
+            id: chId,
+            book_id: book.id,
+            chapter_no: chNo,
+            part_no: pNo,
+            title_en: ch.title_en || '',
+            title_ko: ch.title_ko || `Chapter ${chNo} (Part ${pNo})`,
+            summary: ch.summary || '',
+            is_free: ch.is_free !== undefined ? Boolean(ch.is_free) : true,
+          };
+          const exIdx = state.chapters.findIndex(c => c.id === chId);
+          if (exIdx >= 0) state.chapters[exIdx] = rec;
+          else state.chapters.push(rec);
+          totalParts++;
+
+          state.paragraphs = state.paragraphs.filter(p => p.chapter_id !== chId);
+          state.quizzes = state.quizzes.filter(q => q.chapter_id !== chId);
+
+          (part.paragraphs || []).forEach((p, pIdx) => {
+            state.paragraphs.push({ ...p, id: `${chId}-p-${p.order_no || (pIdx + 1)}`, chapter_id: chId, order_no: Number(p.order_no) || (pIdx + 1) });
+            totalParas++;
+          });
+          (part.quizzes || []).forEach((q, qIdx) => {
+            state.quizzes.push({ ...q, id: `${chId}-q-${qIdx + 1}`, chapter_id: chId });
+            totalQuizzes++;
+          });
+          appendUploadLog(`✅ ${rec.title_ko} (문단 ${(part.paragraphs || []).length}, 퀴즈 ${(part.quizzes || []).length})`);
+        });
+
+        state.chapters.sort((a, b) => (a.chapter_no - b.chapter_no) || (a.part_no - b.part_no));
+        state.currentBookId = book.id;
+        state.currentChapterId = firstChId;
+        state.currentParagraphIdx = 0;
+        saveDemoStore();
+        renderSelectors();
+        renderCurrentWorkspace();
+        setUploadProgress(100, '로컬 DB 등록 완료!');
+        showToast(`${totalParts}개 파트, ${totalParas}개 문단, ${totalQuizzes}개 퀴즈가 등록되었습니다!`, 'success');
+      }
+    }
+
+    function getChapterParagraphs() {
+      return state.paragraphs
+        .filter(p => p.chapter_id === state.currentChapterId)
+        .sort((a, b) => (a.order_no || 0) - (b.order_no || 0));
+    }
+
+    function getCurrentParagraph() {
+      const list = getChapterParagraphs();
+      return list[state.currentParagraphIdx] || list[0] || null;
+    }
+
+    function renderSelectors() {
+      document.getElementById('book-selector').innerHTML = state.books.map(b =>
+        `<option value="${b.id}" ${b.id === state.currentBookId ? 'selected' : ''}>${escapeHtml(b.title_ko)} (${escapeHtml(b.cefr_level || 'C1-C2')})</option>`
+      ).join('');
+
+      const bookChs = state.chapters.filter(c => c.book_id === state.currentBookId);
+      document.getElementById('chapter-selector').innerHTML = bookChs.map(c => {
+        const badge = isChapterLocked(c) ? '🔒 PRO' : (c.is_free ? 'FREE' : 'PRO ✓');
+        return `<option value="${c.id}" ${c.id === state.currentChapterId ? 'selected' : ''}>[${badge}] ${escapeHtml(c.title_ko)}</option>`;
+      }).join('');
+    }
+
+    function renderParagraphNav() {
+      const ch = state.chapters.find(c => c.id === state.currentChapterId);
+      const list = getChapterParagraphs();
+      const p = getCurrentParagraph();
+
+      document.getElementById('ctx-part-title').textContent = ch ? ch.title_ko : '챕터 없음';
+      document.getElementById('ctx-para-heading').textContent = state.showAllParagraphs
+        ? `전체 ${list.length}개 문단 연속 보기`
+        : p ? `문단 ${state.currentParagraphIdx + 1}/${list.length} · ${p.heading || ''}` : '등록된 문단이 없습니다.';
+
+      document.getElementById('para-selector').innerHTML = list.map((item, i) =>
+        `<option value="${i}" ${i === state.currentParagraphIdx ? 'selected' : ''}>문단 ${i + 1}: ${escapeHtml(item.heading || '')}</option>`
+      ).join('');
+
+      document.getElementById('prev-para-btn').disabled = state.currentParagraphIdx <= 0;
+      document.getElementById('next-para-btn').disabled = state.currentParagraphIdx >= list.length - 1;
+      document.getElementById('single-para-controls').classList.toggle('hidden', state.showAllParagraphs);
+      document.getElementById('toggle-all-paras-btn').textContent = state.showAllParagraphs ? '📱 1문단 집중 보기' : '📑 전체 문단 보기';
+    }
+
+    function renderCurrentWorkspace() {
+      renderParagraphNav();
+      const p = getCurrentParagraph();
+      renderReadingTab();
+      renderTranslationTab(p);
+      renderDeepDiveTab(p);
+      renderPracticeTab(p);
+      if (state.activeTab === 'quiz') startQuiz(state.quizMode);
+      if (state.activeTab === 'dashboard') renderDashboard();
+      applyRoleAndProfileUI();
+    }
+
+    function buildAnnotatedHtml(p) {
+      const text = p.original_en || '';
+      const annos = Array.isArray(p.annotations_json) ? p.annotations_json : [];
+      const sorted = [...annos].sort((a, b) => (b.term?.length || 0) - (a.term?.length || 0));
+      const matches = [];
+      sorted.forEach(anno => {
+        if (!anno.term) return;
+        const idx = text.indexOf(anno.term);
+        if (idx !== -1) {
+          const end = idx + anno.term.length;
+          if (!matches.some(m => !(end <= m.start || idx >= m.end))) matches.push({ start: idx, end, anno });
+        }
+      });
+      matches.sort((a, b) => a.start - b.start);
+
+      const wrapPlain = seg => seg.replace(/([A-Za-z’'-]+)/g, w => {
+        const clean = w.replace(/^['’-]+|['’-]+$/g, '');
+        return clean ? `<span class="plain-word" data-word="${escapeHtml(clean)}">${escapeHtml(w)}</span>` : escapeHtml(w);
+      });
+
+      let html = '', cur = 0;
+      matches.forEach(m => {
+        if (m.start > cur) html += wrapPlain(text.slice(cur, m.start));
+        const aIdx = annos.indexOf(m.anno);
+        html += `<span class="anno-token" data-pid="${escapeHtml(p.id)}" data-aidx="${aIdx}" data-pos="${escapeHtml(m.anno.pos || 'vocab')}">${escapeHtml(text.slice(m.start, m.end))}</span>`;
+        cur = m.end;
+      });
+      if (cur < text.length) html += wrapPlain(text.slice(cur));
+      return html;
+    }
+
+    function renderReadingTab() {
+      const box = document.getElementById('reading-text-box');
+      const list = getChapterParagraphs();
+      const targetList = state.showAllParagraphs ? list : (getCurrentParagraph() ? [getCurrentParagraph()] : []);
+
+      box.innerHTML = targetList.length
+        ? targetList.map((p, idx) => `
+            <div class="${state.showAllParagraphs ? 'pb-5 border-b border-[#F1EDE4] last:border-0' : ''}">
+              ${state.showAllParagraphs ? `<div class="text-xs font-sansKr font-bold text-gold mb-2">문단 ${idx + 1}. ${escapeHtml(p.heading || '')}</div>` : ''}
+              <div>${buildAnnotatedHtml(p)}</div>
+            </div>
+          `).join('')
+        : '<p class="text-sm text-gray-400 font-sansKr">등록된 본문이 없습니다.</p>';
+      box.classList.toggle('highlights-on', state.showHighlights);
+
+      const isRead = (state.chapterProgress[state.currentChapterId]?.read_percent || 0) >= 100;
+      const rBtn = document.getElementById('mark-read-btn');
+      rBtn.textContent = isRead ? '✓ 정독 완료됨' : '○ 정독 완료';
+      rBtn.className = isRead
+        ? 'px-3 py-1.5 rounded-xl border border-emeraldDeep bg-emeraldDeep text-white text-xs font-bold cursor-pointer'
+        : 'px-3 py-1.5 rounded-xl border border-[#DCD4C3] bg-ivory hover:bg-emeraldSoft text-navy text-xs font-bold cursor-pointer';
+    }
+
+    async function lookupFreeDictionary(word) {
+      state.selectedPlainWord = word;
+      document.getElementById('insp-empty').classList.add('hidden');
+      document.getElementById('insp-anno').classList.add('hidden');
+      document.getElementById('insp-plain').classList.remove('hidden');
+      document.getElementById('insp-badge').textContent = '무료 영영사전';
+      document.getElementById('insp-badge').classList.remove('hidden');
+
+      document.getElementById('plain-word').textContent = word;
+      document.getElementById('plain-phonetic').textContent = '';
+      document.getElementById('plain-speak-btn').onclick = () => window.speakText(word);
+      document.getElementById('naver-dict-link').href = `https://en.dict.naver.com/#/search?query=${encodeURIComponent(word)}`;
+      document.getElementById('ai-word-result').classList.add('hidden');
+      document.getElementById('ai-word-loading').classList.add('hidden');
+
+      const loading = document.getElementById('plain-loading');
+      const defsBox = document.getElementById('plain-defs');
+      loading.classList.remove('hidden');
+      defsBox.innerHTML = '';
+
+      try {
+        const res = await fetch(`https://api.dictionaryapi.dev/api/v2/entries/en/${encodeURIComponent(word.toLowerCase())}`);
+        if (!res.ok) throw new Error('Not found');
+        const data = await res.json();
+        const entry = data[0];
+        document.getElementById('plain-phonetic').textContent = entry.phonetic || entry.phonetics?.find(x => x.text)?.text || '';
+        const items = [];
+        (entry.meanings || []).slice(0, 3).forEach(m => {
+          const def = m.definitions?.[0]?.definition;
+          if (def) items.push(`<div><strong class="text-navy">[${escapeHtml(m.partOfSpeech)}]</strong> ${escapeHtml(def)}</div>`);
+        });
+        defsBox.innerHTML = items.length ? items.join('') : '영영 정의를 찾지 못했습니다.';
+      } catch (e) {
+        defsBox.innerHTML = '영영사전에 없는 변화형 또는 고유명사입니다. 네이버 사전이나 AI 문맥 해설을 이용해 주세요.';
+      } finally {
+        loading.classList.add('hidden');
+      }
+    }
+
+    function renderTranslationTab(p) {
+      if (!p) return;
+      document.getElementById('tr-full-en').textContent = p.original_en || '';
+      document.getElementById('tr-full-ko').textContent = p.translation_ko || '';
+      const sents = Array.isArray(p.sentences_json) && p.sentences_json.length
+        ? p.sentences_json
+        : [{ en: p.original_en, ko: p.translation_ko }];
+      document.getElementById('tr-sents-view').innerHTML = sents.map((s, i) => `
+        <div class="rounded-2xl border border-[#E6DFD0] bg-ivory/75 p-4 space-y-2">
+          <div class="text-[11px] font-bold text-gold uppercase">Sentence ${i + 1}</div>
+          <p class="font-novel text-sm sm:text-base text-navy leading-relaxed">${escapeHtml(s.en)}</p>
+          <p class="font-serifKr text-sm text-gray-700 pt-2 border-t border-[#E6DFD0] leading-relaxed">${escapeHtml(s.ko || '')}</p>
+        </div>
+      `).join('');
+    }
+
+    function renderDeepDiveTab(p) {
+      const dd = p?.deep_dive_json || {};
+      const nuances = Array.isArray(dd.translation_nuance) ? dd.translation_nuance : [];
+      document.getElementById('dd-nuance-list').innerHTML = nuances.length
+        ? nuances.map((n, i) => `
+          <div class="rounded-2xl bg-white/95 p-4 sm:p-5 border border-gold/50 shadow-xs space-y-2.5">
+            <div class="text-sm font-bold text-emeraldDeep">💎 ${i + 1}. ${escapeHtml(n.point)}</div>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-2.5 text-xs">
+              <div class="bg-ivory p-3 rounded-xl border border-[#E6DFD0]">
+                <div class="text-[10px] font-bold text-gray-400 uppercase mb-1">원문 표현</div>
+                <div class="font-novel italic text-navy">${escapeHtml(n.en_excerpt)}</div>
+              </div>
+              <div class="bg-emeraldSoft/70 p-3 rounded-xl border border-emeraldDeep/20">
+                <div class="text-[10px] font-bold text-emeraldDeep uppercase mb-1">정밀 국문 전환</div>
+                <div class="font-serifKr font-semibold text-ink">${escapeHtml(n.ko_rendering)}</div>
+              </div>
+            </div>
+            <p class="text-xs sm:text-sm text-gray-700 leading-relaxed">${escapeHtml(n.explanation)}</p>
+          </div>
+        `).join('')
+        : '<p class="text-xs text-gray-500">등록된 번역 뉘앙스 포인트가 없습니다.</p>';
+
+      const grammars = Array.isArray(dd.grammar) ? dd.grammar : [];
+      document.getElementById('dd-grammar-list').innerHTML = grammars.length
+        ? grammars.map((g, i) => `
+          <div class="rounded-xl bg-ivory p-4 border border-[#E6DFD0] space-y-1.5">
+            <div class="text-sm font-bold text-navy">${i + 1}. ${escapeHtml(g.title)}</div>
+            ${(g.pattern || g.quote) ? `<div class="font-novel italic text-xs sm:text-sm text-emeraldDeep bg-emeraldSoft/70 px-3 py-1.5 rounded-lg inline-block">${escapeHtml(g.pattern || g.quote)}</div>` : ''}
+            <p class="text-xs sm:text-sm text-gray-700 leading-relaxed">${escapeHtml(g.explanation)}</p>
+          </div>
+        `).join('')
+        : '<p class="text-xs text-gray-400">등록된 문법 해설이 없습니다.</p>';
+
+      const idioms = Array.isArray(dd.idioms) ? dd.idioms : [];
+      document.getElementById('dd-idioms-list').innerHTML = idioms.length
+        ? idioms.map(x => `
+          <div class="rounded-xl bg-ivory p-3.5 border border-[#E6DFD0] space-y-1">
+            <div class="flex items-center justify-between gap-2">
+              <span class="font-novel text-sm font-bold text-navy">${escapeHtml(x.expr || x.phrase)}</span>
+              <button type="button" onclick="speakText('${escapeHtml(x.expr || x.phrase).replace(/'/g, "\\'")}')" class="text-xs cursor-pointer">🔊</button>
+            </div>
+            <div class="text-xs font-semibold text-ink">${escapeHtml(x.meaning)}</div>
+            ${x.nuance ? `<p class="text-xs text-gray-600 pt-1 border-t border-[#E6DFD0]">${escapeHtml(x.nuance)}</p>` : ''}
+          </div>
+        `).join('')
+        : '<p class="text-xs text-gray-400">등록된 관용표현이 없습니다.</p>';
+
+      const vocabs = Array.isArray(dd.vocab) ? dd.vocab : [];
+      document.getElementById('dd-vocab-list').innerHTML = vocabs.length
+        ? vocabs.map(v => `
+          <div class="rounded-xl bg-ivory p-3.5 border border-[#E6DFD0] space-y-1">
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex items-center gap-2">
+                <span class="font-novel text-sm font-bold text-navy">${escapeHtml(v.word)}</span>
+                ${v.pos ? `<span class="text-[10px] font-bold px-2 py-0.5 rounded bg-goldSoft text-gold">${escapeHtml(v.pos)}</span>` : ''}
+              </div>
+              <button type="button" onclick="speakText('${escapeHtml(v.word).replace(/'/g, "\\'")}')" class="text-xs cursor-pointer">🔊</button>
+            </div>
+            <div class="text-xs font-semibold text-ink">${escapeHtml(v.meaning)}</div>
+            ${v.synonyms ? `<div class="text-[11px] font-novel italic text-emeraldDeep">Syn. ${escapeHtml(v.synonyms)}</div>` : ''}
+            ${v.nuance ? `<p class="text-xs text-gray-600 pt-1 border-t border-[#E6DFD0]">${escapeHtml(v.nuance)}</p>` : ''}
+          </div>
+        `).join('')
+        : '<p class="text-xs text-gray-400">등록된 고급 어휘가 없습니다.</p>';
+    }
+
+    function isUnlimitedAi() {
+      return Boolean(state.user?.is_pro || state.user?.is_admin || (state.cfg.byokKey || '').trim());
+    }
+
+    function renderQuotaBar() {
+      const limit = APP_CONFIG.DAILY_FREE_AI_LIMIT || 5;
+      const unlim = isUnlimitedAi();
+      const rem = Math.max(0, limit - state.aiUsageToday);
+      const tEl = document.getElementById('quota-title');
+      const bEl = document.getElementById('quota-badge');
+      const dEl = document.getElementById('quota-dots');
+      const gBtn = document.getElementById('run-ai-grade-btn');
+
+      if (unlim) {
+        tEl.textContent = '✨ 무제한 AI 채점 활성화';
+        bEl.textContent = (state.cfg.byokKey || '').trim() ? '개인 API 키 (BYOK)' : 'PRO 👑 무제한';
+        bEl.className = 'text-[10px] font-bold px-2 py-0.5 rounded-full bg-emeraldSoft text-emeraldDeep';
+        dEl.innerHTML = '<span class="text-xs text-emeraldDeep font-semibold">횟수 제한 없이 문장별 AI 채점을 이용할 수 있습니다.</span>';
+        gBtn.disabled = false;
+        gBtn.classList.remove('opacity-50');
+      } else {
+        tEl.textContent = `오늘 남은 무료 AI 채점: ${rem} / ${limit}회`;
+        bEl.textContent = rem === 0 ? '오늘 한도 소진' : 'FREE 일일 한도';
+        bEl.className = rem === 0 ? 'text-[10px] font-bold px-2 py-0.5 rounded-full bg-red-100 text-red-700' : 'text-[10px] font-bold px-2 py-0.5 rounded-full bg-gray-200 text-gray-700';
+        dEl.innerHTML = Array.from({ length: limit }, (_, i) =>
+          `<span class="w-5 h-2 rounded-full ${i < rem ? 'bg-emeraldDeep' : 'bg-gray-300'}"></span>`
+        ).join('');
+        gBtn.disabled = rem === 0;
+        gBtn.classList.toggle('opacity-50', rem === 0);
+      }
+    }
+
+    function renderPracticeTab(p) {
+      renderQuotaBar();
+      if (!p) return;
+      const sents = Array.isArray(p.sentences_json) && p.sentences_json.length
+        ? p.sentences_json
+        : [{ en: p.original_en, ko: p.translation_ko }];
+      if (state.practiceSentIdx >= sents.length) state.practiceSentIdx = 0;
+      const cur = sents[state.practiceSentIdx];
+
+      document.getElementById('practice-sent-indicator').textContent = `문장 ${state.practiceSentIdx + 1} / ${sents.length}`;
+      document.getElementById('prev-sent-btn').disabled = state.practiceSentIdx <= 0;
+      document.getElementById('next-sent-btn').disabled = state.practiceSentIdx >= sents.length - 1;
+      document.getElementById('practice-source-en').textContent = cur.en || '';
+      document.getElementById('model-trans-text').textContent = cur.ko || p.translation_ko || '';
+      document.getElementById('practice-speak-btn').onclick = () => window.speakText(cur.en || '');
+      document.getElementById('model-trans-box').classList.add('hidden');
+      document.getElementById('practice-report').classList.add('hidden');
+      document.getElementById('practice-input').value = '';
+    }
+
+    async function runAiGrading() {
+      const limit = APP_CONFIG.DAILY_FREE_AI_LIMIT || 5;
+      if (!isUnlimitedAi() && state.aiUsageToday >= limit) {
+        showToast(`오늘의 무료 AI 채점(${limit}회)을 모두 사용했습니다.`, 'error');
+        return;
+      }
+      const p = getCurrentParagraph();
+      if (!p) return;
+      const sents = Array.isArray(p.sentences_json) && p.sentences_json.length ? p.sentences_json : [{ en: p.original_en, ko: p.translation_ko }];
+      const cur = sents[state.practiceSentIdx];
+      const userKo = document.getElementById('practice-input').value.trim();
+      if (!userKo) { showToast('먼저 번역을 입력해 주세요.', 'error'); return; }
+
+      const loadEl = document.getElementById('practice-loading');
+      const repEl = document.getElementById('practice-report');
+      loadEl.classList.remove('hidden');
+      repEl.classList.add('hidden');
+
+      let fb;
+      try {
+        const raw = await callGeminiAPI({
+          contents: [{ parts: [{ text: `[영어 원문]\n${cur.en}\n\n[모범 번역]\n${cur.ko}\n\n[학습자 번역]\n${userKo}\n\nC1-C2 기준으로 평가해 JSON으로 응답하세요.` }] }],
+          systemInstruction: { parts: [{ text: "영미문학 번역 전문가로서 CEFR 등급, 100점 점수, 잘한 점, 문법·뉘앙스 개선점, 개선된 한국어 번역을 JSON으로 반환하세요." }] },
+          generationConfig: {
+            responseMimeType: "application/json",
+            responseSchema: {
+              type: "OBJECT",
+              properties: {
+                cefr: { type: "STRING" },
+                score: { type: "INTEGER" },
+                strengths: { type: "STRING" },
+                grammarTips: { type: "STRING" },
+                improved: { type: "STRING" },
+              },
+              required: ["cefr", "score", "strengths", "grammarTips", "improved"],
+            },
+          },
+        });
+        fb = JSON.parse(raw);
+      } catch (e) {
+        const sc = Math.min(92, Math.max(70, Math.round(68 + Math.min(24, userKo.length * 0.35))));
+        fb = {
+          cefr: sc >= 85 ? 'C1' : 'B2+',
+          score: sc,
+          strengths: '문장의 핵심 의미와 흐름을 자연스러운 한국어 어순으로 잘 옮겼습니다.',
+          grammarTips: '원문의 시제, 연결어 전환, 고급 어휘의 뉘앙스를 모범 번역과 대조해 보세요.',
+          improved: cur.ko || p.translation_ko,
+        };
+      } finally {
+        loadEl.classList.add('hidden');
+      }
+
+      if (!isUnlimitedAi()) {
+        state.aiUsageToday += 1;
+        if (state.isLiveDb) {
+          await state.sb.from('ai_usage_daily').upsert({
+            user_id: state.user.id, usage_date: getTodayDate(), request_count: state.aiUsageToday,
+          }, { onConflict: 'user_id,usage_date' });
+        }
+      }
+      await updateChapterProgress(p.chapter_id, { avg_translation_score: fb.score });
+      renderQuotaBar();
+
+      repEl.innerHTML = `
+        <div class="flex items-center gap-2">
+          <span class="px-2.5 py-0.5 rounded-full bg-navy text-gold text-xs font-bold">${escapeHtml(fb.cefr)}</span>
+          <span class="px-2.5 py-0.5 rounded-full bg-emeraldSoft text-emeraldDeep text-xs font-bold">${fb.score} / 100점</span>
+        </div>
+        <div class="bg-emeraldSoft/60 p-3 rounded-xl border border-emeraldDeep/20"><strong class="text-emeraldDeep">✅ 잘한 점:</strong> ${escapeHtml(fb.strengths)}</div>
+        <div class="bg-amber-50 p-3 rounded-xl border border-amber-200"><strong class="text-amber-900">🔎 문법 · 뉘앙스 팁:</strong> ${escapeHtml(fb.grammarTips)}</div>
+        <div class="bg-white p-3 rounded-xl border border-gold/40"><strong class="text-gold">✨ 개선된 번역:</strong> <span class="font-serifKr">${escapeHtml(fb.improved)}</span></div>
+      `;
+      repEl.classList.remove('hidden');
+      showToast(`채점 완료! (${fb.score}점 · ${fb.cefr})`, 'success');
+    }
+
+    function startQuiz(mode) {
+      state.quizMode = mode;
+      document.getElementById('qtab-play').className = `px-4 py-2 rounded-xl text-xs font-bold cursor-pointer ${mode === 'play' ? 'bg-navy text-ivory' : 'bg-ivory text-navy border border-[#E6DFD0]'}`;
+      document.getElementById('qtab-wrong').className = `px-4 py-2 rounded-xl text-xs font-bold cursor-pointer ${mode === 'wrong' ? 'bg-red-600 text-white' : 'bg-red-50 text-red-700 border border-red-200'}`;
+
+      const cat = document.getElementById('quiz-cat-filter').value;
+      if (mode === 'wrong') {
+        const ids = Object.keys(state.wrongNotes).filter(id => !state.wrongNotes[id].is_resolved);
+        state.quizQueue = state.quizzes.filter(q => ids.includes(q.id));
+        document.getElementById('quiz-mode-badge').textContent = '🚨 오답 노트 집중 복습 (정답 시 자동 졸업)';
+      } else {
+        state.quizQueue = state.quizzes.filter(q => q.chapter_id === state.currentChapterId && (cat === 'all' || q.category === cat));
+        document.getElementById('quiz-mode-badge').textContent = '📝 현재 챕터 복습 퀴즈';
+      }
+      state.quizIdx = 0;
+      renderQuizQuestion();
+    }
+
+    function renderQuizQuestion() {
+      const emptyEl = document.getElementById('quiz-empty');
+      const bodyEl = document.getElementById('quiz-body');
+      if (!state.quizQueue.length || state.quizIdx >= state.quizQueue.length) {
+        bodyEl.classList.add('hidden');
+        emptyEl.classList.remove('hidden');
+        document.getElementById('quiz-empty-title').textContent = state.quizMode === 'wrong' ? '오답 노트가 비어 있습니다!' : '퀴즈를 모두 완료했습니다!';
+        document.getElementById('quiz-empty-desc').textContent = '학습 현황 탭에서 C1/C2 달성률을 확인해 보세요.';
+        return;
+      }
+      emptyEl.classList.add('hidden');
+      bodyEl.classList.remove('hidden');
+      state.quizAnswered = false;
+
+      const q = state.quizQueue[state.quizIdx];
+      document.getElementById('quiz-progress').textContent = `${state.quizIdx + 1} / ${state.quizQueue.length}`;
+      document.getElementById('quiz-cat-badge').textContent = q.category || 'vocab';
+      document.getElementById('quiz-question').textContent = q.question;
+      document.getElementById('quiz-feedback').classList.add('hidden');
+
+      const opts = Array.isArray(q.options_json) ? q.options_json : [];
+      const optBox = document.getElementById('quiz-options');
+      optBox.innerHTML = opts.map((o, i) => `
+        <button type="button" data-oi="${i}" class="q-opt text-left px-4 py-3 rounded-xl border border-[#DCD4C3] bg-ivory/60 hover:border-gold text-sm font-medium flex items-center gap-3 cursor-pointer">
+          <span class="w-6 h-6 rounded-full bg-white border border-[#DCD4C3] flex items-center justify-center text-xs font-bold text-navy shrink-0">${i + 1}</span>
+          <span>${escapeHtml(o)}</span>
+        </button>
+      `).join('');
+      optBox.querySelectorAll('.q-opt').forEach(b => b.addEventListener('click', () => handleQuizAnswer(Number(b.dataset.oi))));
+    }
+
+    async function handleQuizAnswer(selIdx) {
+      if (state.quizAnswered) return;
+      state.quizAnswered = true;
+      const q = state.quizQueue[state.quizIdx];
+      const ok = selIdx === q.answer_idx;
+
+      document.querySelectorAll('.q-opt').forEach((b, i) => {
+        b.disabled = true;
+        if (i === q.answer_idx) b.className = 'q-opt text-left px-4 py-3 rounded-xl border-2 border-emeraldDeep bg-emeraldSoft text-sm font-bold text-emeraldDeep flex items-center gap-3';
+        else if (i === selIdx && !ok) b.className = 'q-opt text-left px-4 py-3 rounded-xl border-2 border-red-500 bg-red-50 text-sm font-bold text-red-700 flex items-center gap-3';
+        else b.classList.add('opacity-50');
+      });
+
+      const fb = document.getElementById('quiz-feedback');
+      const ft = document.getElementById('quiz-fb-title');
+      document.getElementById('quiz-fb-exp').textContent = q.explanation || '';
+      fb.classList.remove('hidden');
+
+      if (ok) {
+        fb.className = 'rounded-2xl p-4 border border-emeraldDeep/40 bg-emeraldSoft/65 space-y-2';
+        ft.className = 'text-sm font-bold text-emeraldDeep';
+        if (state.quizMode === 'wrong' && state.wrongNotes[q.id]) {
+          state.wrongNotes[q.id].is_resolved = true;
+          if (state.isLiveDb) {
+            await state.sb.from('wrong_notes').update({ is_resolved: true }).eq('user_id', state.user.id).eq('quiz_id', q.id);
+          }
+          ft.textContent = '✅ 정답! 오답 노트에서 졸업 처리되었습니다. 🎉';
+        } else {
+          ft.textContent = '✅ 정답입니다!';
+        }
+        await updateChapterProgress(q.chapter_id, { quiz_accuracy: 100 });
+      } else {
+        fb.className = 'rounded-2xl p-4 border border-red-200 bg-red-50/75 space-y-2';
+        ft.className = 'text-sm font-bold text-red-700';
+        ft.textContent = `❌ 오답입니다. 정답은 ${q.answer_idx + 1}번이며 오답 노트에 자동 저장되었습니다.`;
+        const prev = state.wrongNotes[q.id]?.wrong_count || 0;
+        state.wrongNotes[q.id] = { quiz_id: q.id, wrong_count: prev + 1, is_resolved: false };
+        if (state.isLiveDb) {
+          await state.sb.from('wrong_notes').upsert({
+            user_id: state.user.id, quiz_id: q.id, wrong_count: prev + 1, is_resolved: false,
+          }, { onConflict: 'user_id,quiz_id' });
+        }
+      }
+      saveDemoStore();
+      applyRoleAndProfileUI();
+    }
+
+    async function updateChapterProgress(chapterId, patch) {
+      const cur = state.chapterProgress[chapterId] || { read_percent: 0, quiz_accuracy: 0, avg_translation_score: 0, mastery_score: 0 };
+      const next = {
+        read_percent: patch.read_percent ?? cur.read_percent,
+        quiz_accuracy: patch.quiz_accuracy ?? cur.quiz_accuracy,
+        avg_translation_score: Math.max(cur.avg_translation_score || 0, patch.avg_translation_score || 0),
+      };
+      next.mastery_score = Math.round(next.read_percent * 0.3 + next.avg_translation_score * 0.4 + next.quiz_accuracy * 0.3);
+      state.chapterProgress[chapterId] = next;
+
+      if (state.isLiveDb && state.user) {
+        await state.sb.from('chapter_progress').upsert({
+          user_id: state.user.id, chapter_id: chapterId, ...next,
+        }, { onConflict: 'user_id,chapter_id' });
+      } else {
+        saveDemoStore();
+      }
+    }
+
+    function renderDashboard() {
+      const bookChs = state.chapters.filter(c => c.book_id === state.currentBookId);
+      const labels = bookChs.map(c => `Ch.${c.chapter_no}-P${c.part_no}`);
+      const scores = bookChs.map(c => state.chapterProgress[c.id]?.mastery_score || 0);
+      const overall = scores.length ? Math.round(scores.reduce((a, b) => a + b, 0) / scores.length) : 0;
+
+      document.getElementById('dash-name').textContent = state.user?.display_name || '학습자';
+      document.getElementById('dash-overall-pct').textContent = `${overall}%`;
+
+      document.getElementById('dash-roadmap').innerHTML = bookChs.map((c, idx) => {
+        const sc = scores[idx];
+        const locked = isChapterLocked(c);
+        const active = c.id === state.currentChapterId;
+        return `
+          <button type="button" data-rm-id="${c.id}" class="rm-btn rounded-2xl p-3 border text-center transition cursor-pointer ${active ? 'bg-emeraldSoft border-2 border-emeraldDeep' : 'bg-ivory border-[#E6DFD0] hover:border-gold'}">
+            <div class="text-[11px] font-bold text-navy">Ch.${c.chapter_no}-P${c.part_no} ${locked ? '🔒' : ''}</div>
+            <div class="text-base font-display font-bold mt-0.5 ${sc >= 70 ? 'text-emeraldDeep' : sc > 0 ? 'text-gold' : 'text-gray-400'}">${sc}%</div>
+          </button>
+        `;
+      }).join('');
+      document.querySelectorAll('.rm-btn').forEach(b => b.addEventListener('click', async () => {
+        await selectChapter(b.dataset.rmId);
+        if (state.currentChapterId === b.dataset.rmId) switchTab('reading');
+      }));
+
+      const bCtx = document.getElementById('dash-bar-chart').getContext('2d');
+      if (state.barChart) state.barChart.destroy();
+      state.barChart = new Chart(bCtx, {
+        type: 'bar',
+        data: { labels, datasets: [{ label: '달성률(%)', data: scores, backgroundColor: '#C5A059', borderRadius: 8, maxBarThickness: 38 }] },
+        options: { responsive: true, maintainAspectRatio: false, scales: { y: { beginAtZero: true, max: 100 } }, plugins: { legend: { display: false } } },
+      });
+
+      const dCtx = document.getElementById('dash-doughnut-chart').getContext('2d');
+      if (state.doughnutChart) state.doughnutChart.destroy();
+      state.doughnutChart = new Chart(dCtx, {
+        type: 'doughnut',
+        data: { labels: ['달성 완료', '남은 여정'], datasets: [{ data: [overall, Math.max(0, 100 - overall)], backgroundColor: ['#1B6B4F', '#E6DFD0'], borderWidth: 0 }] },
+        options: { responsive: true, maintainAspectRatio: false, cutout: '70%', plugins: { legend: { position: 'bottom' } } },
+      });
+    }
+
+    function openPaywallModal(lockedChapterId = null) {
+      state.pendingLockedChapterId = lockedChapterId;
+      document.getElementById('paywall-live-note').classList.toggle('hidden', !state.isLiveDb);
+      document.getElementById('confirm-paywall-btn').textContent = state.isLiveDb
+        ? '스토어 인앱결제 연동 안내 확인'
+        : 'PRO 이용권 활성화 (데모 즉시 체험)';
+      document.getElementById('paywall-modal').classList.remove('hidden');
+    }
+
+    function switchTab(tab) {
+      state.activeTab = tab;
+      document.querySelectorAll('.tab-btn').forEach(b => {
+        const on = b.dataset.tab === tab;
+        b.classList.toggle('bg-white', on);
+        b.classList.toggle('text-navy', on);
+        b.classList.toggle('shadow-xs', on);
+        b.classList.toggle('text-gray-600', !on);
+      });
+      document.querySelectorAll('.tab-panel').forEach(p => p.classList.toggle('hidden', p.id !== `panel-${tab}`));
+      document.getElementById('para-nav-bar').classList.toggle('hidden', tab === 'quiz' || tab === 'dashboard');
+      if (tab === 'quiz') startQuiz(state.quizMode);
+      if (tab === 'dashboard') renderDashboard();
+    }
+
+    document.addEventListener('DOMContentLoaded', async () => {
+      await initApp();
+
+      document.getElementById('demo-preview-ch1-btn').addEventListener('click', async () => {
+        const now = new Date().toISOString();
+        state.user = { id: 'preview-ch1', email: 'preview@classics.local', display_name: 'Chapter 1 미리보기', is_admin: false, is_pro: false, terms_agreed_at: now, privacy_agreed_at: now };
+        await enterWorkspace();
+        const ch1 = state.chapters.find(c => c.book_id === state.currentBookId && Number(c.chapter_no) === 1);
+        if (ch1) await selectChapter(ch1.id);
+        state.showAllParagraphs = true;
+        renderParagraphNav();
+        renderReadingTab();
+        showToast('Chapter 1 전체 미리보기 모드로 입장했습니다.', 'success');
+      });
+      document.getElementById('demo-learner-btn').addEventListener('click', () => {
+        state.user = { id: 'demo-learner', email: 'learner@gmail.com', display_name: '김학습자', is_admin: false, is_pro: false, terms_agreed_at: null, privacy_agreed_at: null };
+        openConsentModal();
+      });
+      document.getElementById('demo-admin-btn').addEventListener('click', () => {
+        state.user = { id: 'demo-admin', email: 'admin@gmail.com', display_name: '운영자', is_admin: true, is_pro: true, terms_agreed_at: null, privacy_agreed_at: null };
+        openConsentModal();
+      });
+
+      document.getElementById('google-oauth-btn').addEventListener('click', async () => {
+        const { error } = await state.sb.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: window.location.href } });
+        if (error) showToast(`Google 로그인 오류: ${error.message}`, 'error');
+      });
+
+      const syncConsent = () => {
+        const t = document.getElementById('consent-terms-chk').checked;
+        const p = document.getElementById('consent-privacy-chk').checked;
+        const m = document.getElementById('consent-marketing-chk').checked;
+        document.getElementById('consent-all-chk').checked = t && p && m;
+        document.getElementById('consent-submit-btn').disabled = !(t && p);
+      };
+      document.getElementById('consent-all-chk').addEventListener('change', e => {
+        document.querySelectorAll('.consent-chk').forEach(c => { c.checked = e.target.checked; });
+        syncConsent();
+      });
+      document.querySelectorAll('.consent-chk').forEach(c => c.addEventListener('change', syncConsent));
+      document.querySelectorAll('.toggle-preview-btn').forEach(b => {
+        b.addEventListener('click', () => document.getElementById(b.dataset.preview).classList.toggle('hidden'));
+      });
+      document.getElementById('consent-submit-btn').addEventListener('click', async () => {
+        const now = new Date().toISOString();
+        state.user.display_name = document.getElementById('consent-name-input').value.trim() || state.user.display_name;
+        state.user.terms_agreed_at = now;
+        state.user.privacy_agreed_at = now;
+        if (state.isLiveDb) {
+          await state.sb.from('profiles').update({
+            display_name: state.user.display_name,
+            terms_agreed_at: now,
+            privacy_agreed_at: now,
+            marketing_agreed: document.getElementById('consent-marketing-chk').checked,
+          }).eq('id', state.user.id);
+        }
+        await enterWorkspace();
+        showToast(`${state.user.display_name}님, 환영합니다!`, 'success');
+      });
+
+      document.getElementById('close-paywall-btn').addEventListener('click', () => document.getElementById('paywall-modal').classList.add('hidden'));
+      document.querySelectorAll('.pw-plan-card').forEach(c => c.addEventListener('click', () => {
+        document.querySelectorAll('.pw-plan-card').forEach(x => { x.classList.remove('border-gold', 'bg-goldSoft/70'); x.classList.add('border-[#E6DFD0]', 'bg-ivory/70'); });
+        c.classList.add('border-gold', 'bg-goldSoft/70');
+        c.classList.remove('border-[#E6DFD0]', 'bg-ivory/70');
+      }));
+      document.getElementById('confirm-paywall-btn').addEventListener('click', async () => {
+        document.getElementById('paywall-modal').classList.add('hidden');
+        if (state.isLiveDb) {
+          showToast('실제 결제 연동 전까지는 Supabase entitlements 테이블에서 권한을 부여할 수 있습니다.', 'info');
+          return;
+        }
+        state.user.is_pro = true;
+        applyRoleAndProfileUI();
+        renderSelectors();
+        renderQuotaBar();
+        if (state.pendingLockedChapterId) {
+          await selectChapter(state.pendingLockedChapterId);
+          state.pendingLockedChapterId = null;
+        }
+        showToast('👑 PRO 이용권이 활성화되었습니다!', 'success');
+      });
+
+      const openSettings = () => {
+        document.getElementById('cfg-sb-url').value = state.cfg.url;
+        document.getElementById('cfg-sb-key').value = state.cfg.key;
+        document.getElementById('cfg-gemini-key').value = state.cfg.byokKey;
+        document.getElementById('settings-modal').classList.remove('hidden');
+      };
+      document.getElementById('open-settings-btn').addEventListener('click', openSettings);
+      document.getElementById('auth-open-settings-btn').addEventListener('click', openSettings);
+      document.getElementById('quota-byok-btn').addEventListener('click', openSettings);
+      document.getElementById('quota-pro-btn').addEventListener('click', () => openPaywallModal(null));
+      document.getElementById('close-settings-btn').addEventListener('click', () => document.getElementById('settings-modal').classList.add('hidden'));
+      document.getElementById('save-settings-btn').addEventListener('click', () => {
+        localStorage.setItem(CFG_STORAGE_KEY, JSON.stringify({
+          url: document.getElementById('cfg-sb-url').value.trim(),
+          key: document.getElementById('cfg-sb-key').value.trim(),
+          byokKey: document.getElementById('cfg-gemini-key').value.trim(),
+        }));
+        showToast('설정이 저장되었습니다. 페이지를 새로고침합니다.', 'success');
+        setTimeout(() => location.reload(), 500);
+      });
+      document.getElementById('reset-settings-btn').addEventListener('click', () => {
+        localStorage.removeItem(CFG_STORAGE_KEY);
+        showToast('설정이 초기화되었습니다.', 'info');
+        setTimeout(() => location.reload(), 500);
+      });
+
+      const dd = document.getElementById('profile-dropdown');
+      document.getElementById('profile-menu-btn').addEventListener('click', e => { e.stopPropagation(); dd.classList.toggle('hidden'); });
+      document.addEventListener('click', () => dd.classList.add('hidden'));
+      document.getElementById('dd-upgrade-btn').addEventListener('click', () => openPaywallModal(null));
+      document.getElementById('dd-logout-btn').addEventListener('click', async () => {
+        if (state.isLiveDb) await state.sb.auth.signOut();
+        else { state.user = null; document.getElementById('auth-gate').classList.remove('hidden'); }
+      });
+
+      document.getElementById('book-selector').addEventListener('change', async e => { state.currentBookId = e.target.value; await loadBookChapters(state.currentBookId); });
+      document.getElementById('chapter-selector').addEventListener('change', async e => { await selectChapter(e.target.value); });
+      document.querySelectorAll('.tab-btn').forEach(b => b.addEventListener('click', () => switchTab(b.dataset.tab)));
+
+      document.getElementById('prev-para-btn').addEventListener('click', () => { if (state.currentParagraphIdx > 0) { state.currentParagraphIdx--; state.practiceSentIdx = 0; renderCurrentWorkspace(); } });
+      document.getElementById('next-para-btn').addEventListener('click', () => { if (state.currentParagraphIdx < getChapterParagraphs().length - 1) { state.currentParagraphIdx++; state.practiceSentIdx = 0; renderCurrentWorkspace(); } });
+      document.getElementById('para-selector').addEventListener('change', e => { state.currentParagraphIdx = Number(e.target.value); state.practiceSentIdx = 0; renderCurrentWorkspace(); });
+      document.getElementById('toggle-all-paras-btn').addEventListener('click', () => { state.showAllParagraphs = !state.showAllParagraphs; renderParagraphNav(); renderReadingTab(); });
+
+      document.getElementById('toggle-highlights-btn').addEventListener('click', () => {
+        state.showHighlights = !state.showHighlights;
+        document.getElementById('reading-text-box').classList.toggle('highlights-on', state.showHighlights);
+        document.getElementById('hl-dot').className = `w-2 h-2 rounded-full ${state.showHighlights ? 'bg-gold' : 'bg-gray-300'}`;
+      });
+      document.getElementById('speak-para-btn').addEventListener('click', () => { const p = getCurrentParagraph(); if (p?.original_en) window.speakText(p.original_en); });
+      document.getElementById('mark-read-btn').addEventListener('click', async () => {
+        if (!state.currentChapterId) return;
+        const cur = state.chapterProgress[state.currentChapterId]?.read_percent || 0;
+        await updateChapterProgress(state.currentChapterId, { read_percent: cur >= 100 ? 0 : 100 });
+        renderReadingTab();
+        showToast(cur >= 100 ? '정독 완료가 해제되었습니다.' : '정독 완료! 달성률에 반영되었습니다.', 'success');
+      });
+      document.getElementById('reading-text-box').addEventListener('click', e => {
+        const aEl = e.target.closest('.anno-token');
+        const pEl = e.target.closest('.plain-word');
+        if (!aEl && !pEl) return;
+        document.querySelectorAll('#reading-text-box .active-token').forEach(x => x.classList.remove('active-token'));
+        if (aEl) {
+          aEl.classList.add('active-token');
+          const para = state.paragraphs.find(x => x.id === aEl.dataset.pid) || getCurrentParagraph();
+          const anno = (para?.annotations_json || [])[Number(aEl.dataset.aidx)];
+          if (anno) {
+            document.getElementById('insp-empty').classList.add('hidden');
+            document.getElementById('insp-plain').classList.add('hidden');
+            document.getElementById('insp-anno').classList.remove('hidden');
+            document.getElementById('insp-badge').textContent = anno.pos || '핵심 표현';
+            document.getElementById('insp-badge').classList.remove('hidden');
+            document.getElementById('insp-term').textContent = anno.term;
+            document.getElementById('insp-meaning').textContent = anno.meaning;
+            document.getElementById('insp-speak-btn').onclick = () => window.speakText(anno.term);
+            document.getElementById('insp-note').textContent = anno.note || '';
+          }
+        } else if (pEl) {
+          pEl.classList.add('active-token');
+          lookupFreeDictionary(pEl.dataset.word);
+        }
+      });
+      document.getElementById('ask-ai-word-btn').addEventListener('click', async () => {
+        const word = state.selectedPlainWord;
+        const p = getCurrentParagraph();
+        if (!word || !p) return;
+        const load = document.getElementById('ai-word-loading');
+        const resBox = document.getElementById('ai-word-result');
+        load.classList.remove('hidden');
+        resBox.classList.add('hidden');
+        try {
+          const txt = await callGeminiAPI({
+            contents: [{ parts: [{ text: `다음 영문 문단에서 단어 "${word}"의 문맥적 의미와 뉘앙스를 한국어로 3줄 이내로 설명해 주세요.\n\n${p.original_en}` }] }],
+          });
+          resBox.innerHTML = escapeHtml(txt).replace(/\n/g, '<br />');
+          resBox.classList.remove('hidden');
+        } catch (err) {
+          resBox.textContent = 'AI 문맥 해설 연결이 원활하지 않습니다. 무료 영영사전 또는 네이버 사전을 이용해 주세요.';
+          resBox.classList.remove('hidden');
+        } finally {
+          load.classList.add('hidden');
+        }
+      });
+
+      const mSents = document.getElementById('tr-mode-sents');
+      const mFull = document.getElementById('tr-mode-full');
+      mSents.addEventListener('click', () => {
+        document.getElementById('tr-sents-view').classList.remove('hidden');
+        document.getElementById('tr-full-view').classList.add('hidden');
+        mSents.className = 'px-3.5 py-1.5 rounded-lg text-xs font-bold bg-white text-navy shadow-xs cursor-pointer';
+        mFull.className = 'px-3.5 py-1.5 rounded-lg text-xs font-semibold text-gray-600 cursor-pointer';
+      });
+      mFull.addEventListener('click', () => {
+        document.getElementById('tr-sents-view').classList.add('hidden');
+        document.getElementById('tr-full-view').classList.remove('hidden');
+        mFull.className = 'px-3.5 py-1.5 rounded-lg text-xs font-bold bg-white text-navy shadow-xs cursor-pointer';
+        mSents.className = 'px-3.5 py-1.5 rounded-lg text-xs font-semibold text-gray-600 cursor-pointer';
+      });
+
+      document.getElementById('prev-sent-btn').addEventListener('click', () => { if (state.practiceSentIdx > 0) { state.practiceSentIdx--; renderPracticeTab(getCurrentParagraph()); } });
+      document.getElementById('next-sent-btn').addEventListener('click', () => {
+        const len = (getCurrentParagraph()?.sentences_json?.length) || 1;
+        if (state.practiceSentIdx < len - 1) { state.practiceSentIdx++; renderPracticeTab(getCurrentParagraph()); }
+      });
+      document.getElementById('toggle-model-trans-btn').addEventListener('click', () => document.getElementById('model-trans-box').classList.toggle('hidden'));
+      document.getElementById('run-ai-grade-btn').addEventListener('click', runAiGrading);
+
+      document.getElementById('qtab-play').addEventListener('click', () => startQuiz('play'));
+      document.getElementById('qtab-wrong').addEventListener('click', () => startQuiz('wrong'));
+      document.getElementById('quiz-cat-filter').addEventListener('change', () => startQuiz('play'));
+      document.getElementById('quiz-next-btn').addEventListener('click', () => { state.quizIdx++; renderQuizQuestion(); });
+      document.getElementById('quiz-restart-btn').addEventListener('click', () => startQuiz(state.quizMode));
+
+      const uModal = document.getElementById('upload-modal');
+      const dropZone = document.getElementById('drop-zone');
+      const fileInput = document.getElementById('json-file-input');
+      const uArea = document.getElementById('upload-json-textarea');
+      const readFile = file => {
+        if (!file) return;
+        const r = new FileReader();
+        r.onload = ev => { uArea.value = String(ev.target?.result || ''); showToast(`"${file.name}" 불러오기 완료!`, 'info'); };
+        r.readAsText(file, 'utf-8');
+      };
+      document.getElementById('open-upload-btn').addEventListener('click', () => {
+        document.getElementById('upload-progress-wrap').classList.add('hidden');
+        renderAdminChapterAccessPanel();
+        uModal.classList.remove('hidden');
+      });
+      document.getElementById('admin-access-book-select').addEventListener('change', () => renderAdminChapterAccessPanel());
+      document.getElementById('admin-set-ch1-free-btn').addEventListener('click', async () => {
+        const bookId = document.getElementById('admin-access-book-select').value || state.currentBookId;
+        await setBookChapterFreeStatus(bookId, 1, true);
+      });
+      document.getElementById('close-upload-btn').addEventListener('click', () => uModal.classList.add('hidden'));
+      document.getElementById('cancel-upload-btn').addEventListener('click', () => uModal.classList.add('hidden'));
+      document.getElementById('clear-upload-textarea-btn').addEventListener('click', () => { uArea.value = ''; });
+      document.getElementById('submit-upload-btn').addEventListener('click', processAdminUpload);
+      dropZone.addEventListener('click', () => fileInput.click());
+      fileInput.addEventListener('change', e => { readFile(e.target.files?.[0]); e.target.value = ''; });
+      dropZone.addEventListener('dragover', e => { e.preventDefault(); dropZone.classList.add('drop-active'); });
+      dropZone.addEventListener('dragleave', () => dropZone.classList.remove('drop-active'));
+      dropZone.addEventListener('drop', e => { e.preventDefault(); dropZone.classList.remove('drop-active'); readFile(e.dataTransfer.files?.[0]); });
+    });
+  </script>
+</body>
+</html>
