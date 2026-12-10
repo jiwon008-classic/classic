@@ -138,10 +138,10 @@
         </p>
       </div>
 
-      <!-- Connection Status Bar -->
+      <!-- Connection Status Bar (Admin-only settings button stays hidden on login screen) -->
       <div class="flex items-center justify-between bg-white rounded-2xl px-3.5 py-2.5 border border-[#E6DFD0]">
         <span id="auth-db-badge" class="text-xs font-bold text-amber-700">🟡 데모 모드 (로컬 체험)</span>
-        <button id="auth-open-settings-btn" type="button" class="text-xs font-bold text-navy hover:text-gold underline cursor-pointer">⚙️ AI/DB 설정</button>
+        <button id="auth-open-settings-btn" type="button" class="hidden text-xs font-bold text-navy hover:text-gold underline cursor-pointer">⚙️ AI/DB 설정</button>
       </div>
 
       <!-- Live Supabase Google OAuth Block -->
@@ -298,7 +298,7 @@
   <!-- ========================================================================= -->
   <header class="sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-[#E6DFD0] shadow-xs">
     <div class="max-w-7xl mx-auto px-3 sm:px-6 py-2.5 space-y-2">
-      <!-- Row 1: Brand + Admin-only Upload + Settings + Profile -->
+      <!-- Row 1: Brand + Admin-only Controls + Profile -->
       <div class="flex items-center justify-between gap-2">
         <div class="flex items-center gap-2.5 min-w-0">
           <div class="w-9 h-9 rounded-xl bg-navy text-gold border border-gold/50 flex items-center justify-center font-display text-lg font-bold shrink-0">C</div>
@@ -311,12 +311,18 @@
         </div>
 
         <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+          <!-- Strictly Admin-only Learner Logs Viewer Button -->
+          <button id="open-learner-logs-btn" type="button" class="hidden inline-flex items-center gap-1 px-2.5 sm:px-3 py-1.5 rounded-xl bg-goldSoft hover:bg-gold/25 border border-gold/50 text-navy text-xs font-bold transition cursor-pointer">
+            <span>👥</span><span class="hidden sm:inline">사용자 학습 조회</span>
+          </button>
+
           <!-- Strictly Admin-only Upload Button (Hidden for regular learners) -->
           <button id="open-upload-btn" type="button" class="hidden inline-flex items-center gap-1 px-2.5 sm:px-3.5 py-1.5 rounded-xl bg-emeraldDeep hover:bg-emeraldDeep/90 text-white text-xs font-bold shadow-xs transition cursor-pointer">
             <span>📥 DB 콘텐츠 등록</span>
           </button>
 
-          <button id="open-settings-btn" type="button" class="inline-flex items-center gap-1 px-2.5 sm:px-3 py-1.5 rounded-xl bg-ivory hover:bg-parchment border border-[#DCD4C3] text-navy text-xs font-bold transition cursor-pointer">
+          <!-- Strictly Admin-only Settings Button (Hidden for regular learners & guests) -->
+          <button id="open-settings-btn" type="button" class="hidden inline-flex items-center gap-1 px-2.5 sm:px-3 py-1.5 rounded-xl bg-ivory hover:bg-parchment border border-[#DCD4C3] text-navy text-xs font-bold transition cursor-pointer">
             <span>⚙️</span><span class="hidden sm:inline">AI/DB 설정</span>
           </button>
 
@@ -561,7 +567,7 @@
 
         <div id="practice-loading" class="hidden py-5 text-center space-y-2">
           <div class="w-6 h-6 border-2 border-navy border-t-transparent rounded-full spinner mx-auto"></div>
-          <p class="text-xs text-gray-500">Gemini AI가 CEFR 등급과 문법·뉘앙스를 채점 중입니다...</p>
+          <p class="text-xs text-gray-500">Gemini AI가 CEFR 등급과 문법·뉘앙스·보충 설명을 분석 중입니다...</p>
         </div>
         <div id="practice-report" class="hidden rounded-2xl bg-ivory border border-[#E6DFD0] p-4 sm:p-5 space-y-3 text-xs sm:text-sm"></div>
       </div>
@@ -659,7 +665,7 @@
       </div>
 
       <div class="p-5 sm:p-6 overflow-y-auto space-y-5">
-        <!-- [방법 B] 관리자 챕터별 유료/무료 클릭 설정 패널 -->
+        <!-- 관리자 챕터별 유료/무료 클릭 설정 패널 -->
         <div class="rounded-2xl border border-gold/50 bg-goldSoft/40 p-4 space-y-3">
           <div class="flex flex-wrap items-center justify-between gap-2">
             <div>
@@ -711,7 +717,76 @@
   </div>
 
   <!-- ========================================================================= -->
-  <!-- 7. AI / DB SETTINGS MODAL                                                 -->
+  <!-- 7. ADMIN-ONLY USER LEARNING HISTORY MODAL                                 -->
+  <!-- ========================================================================= -->
+  <div id="learner-logs-modal" class="hidden fixed inset-0 z-[96] bg-black/65 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
+    <div class="bg-white rounded-3xl border border-gold/60 shadow-2xl max-w-4xl w-full max-h-[90vh] flex flex-col overflow-hidden my-auto">
+      <div class="px-6 py-4 bg-navy text-ivory flex items-center justify-between">
+        <div>
+          <span class="text-[10px] font-bold text-gold uppercase">Admin Only · Learner Progress, Wrong Notes & Translations</span>
+          <h3 class="text-base font-bold text-white">👥 사용자별 학습 내용 조회 (관리자 전용)</h3>
+        </div>
+        <div class="flex items-center gap-2">
+          <button id="refresh-learner-logs-btn" type="button" class="px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-bold text-gold cursor-pointer">↻ 새로고침</button>
+          <button id="close-learner-logs-btn" type="button" class="w-8 h-8 rounded-lg hover:bg-white/10 text-gray-300 cursor-pointer">✕</button>
+        </div>
+      </div>
+
+      <div class="p-5 sm:p-6 overflow-y-auto space-y-5">
+        <!-- Search & User Selector -->
+        <div class="grid grid-cols-1 sm:grid-cols-12 gap-3 bg-ivory p-4 rounded-2xl border border-[#E6DFD0]">
+          <div class="sm:col-span-5">
+            <label for="admin-user-search" class="block text-[11px] font-bold text-gray-500 mb-1">이름 / 이메일 검색</label>
+            <input id="admin-user-search" type="text" placeholder="예: @gmail.com 또는 학습자 이름" class="w-full px-3 py-2 rounded-xl border border-[#DCD4C3] bg-white text-xs font-medium text-navy focus:outline-none focus:border-navy" />
+          </div>
+          <div class="sm:col-span-7">
+            <label for="admin-user-select" class="block text-[11px] font-bold text-gray-500 mb-1">조회할 사용자 선택</label>
+            <select id="admin-user-select" class="w-full px-3 py-2 rounded-xl border border-[#DCD4C3] bg-white text-xs font-bold text-navy cursor-pointer"></select>
+          </div>
+        </div>
+
+        <div id="admin-learner-loading" class="hidden py-8 text-center space-y-2">
+          <div class="w-6 h-6 border-2 border-navy border-t-transparent rounded-full spinner mx-auto"></div>
+          <p class="text-xs text-gray-500">사용자 학습 기록을 불러오는 중입니다...</p>
+        </div>
+
+        <div id="admin-learner-detail" class="space-y-5">
+          <!-- Selected User Summary Card -->
+          <div id="admin-user-summary" class="rounded-2xl bg-parchment/70 border border-[#E3DAC7] p-4 flex flex-wrap items-center justify-between gap-3"></div>
+
+          <!-- 1) Chapter Progress Table -->
+          <div class="rounded-2xl border border-[#E6DFD0] bg-white p-4 space-y-3">
+            <div class="flex items-center justify-between">
+              <h4 class="text-sm font-bold text-navy">📊 챕터별 학습 진도 (chapter_progress)</h4>
+              <span id="admin-prog-count" class="text-[11px] font-bold text-gray-500">0건</span>
+            </div>
+            <div id="admin-progress-list" class="overflow-x-auto text-xs"></div>
+          </div>
+
+          <!-- 2) Wrong Notes List -->
+          <div class="rounded-2xl border border-[#E6DFD0] bg-white p-4 space-y-3">
+            <div class="flex items-center justify-between">
+              <h4 class="text-sm font-bold text-navy">🚨 퀴즈 오답 노트 (wrong_notes)</h4>
+              <span id="admin-wrong-count" class="text-[11px] font-bold text-gray-500">0건</span>
+            </div>
+            <div id="admin-wrong-list" class="space-y-2 text-xs"></div>
+          </div>
+
+          <!-- 3) Translation Logs List -->
+          <div class="rounded-2xl border border-[#E6DFD0] bg-white p-4 space-y-3">
+            <div class="flex items-center justify-between">
+              <h4 class="text-sm font-bold text-navy">✍️ 문장별 번역 및 AI 채점 기록 (translation_logs)</h4>
+              <span id="admin-trans-count" class="text-[11px] font-bold text-gray-500">0건</span>
+            </div>
+            <div id="admin-translation-list" class="space-y-2.5 text-xs"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================================================= -->
+  <!-- 8. AI / DB SETTINGS MODAL                                                 -->
   <!-- ========================================================================= -->
   <div id="settings-modal" class="hidden fixed inset-0 z-[95] bg-black/65 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
     <div class="bg-white rounded-3xl border border-gold/50 shadow-2xl max-w-lg w-full overflow-hidden my-auto">
@@ -723,13 +798,15 @@
         <button id="close-settings-btn" type="button" class="w-8 h-8 rounded-lg hover:bg-white/10 text-gray-300 cursor-pointer">✕</button>
       </div>
       <div class="p-6 space-y-4">
-        <div class="space-y-1">
-          <label for="cfg-sb-url" class="block text-xs font-bold text-navy">Supabase Project URL</label>
-          <input id="cfg-sb-url" type="url" placeholder="https://xxxx.supabase.co" class="w-full px-3.5 py-2 rounded-xl border border-[#DCD4C3] text-xs font-mono" />
-        </div>
-        <div class="space-y-1">
-          <label for="cfg-sb-key" class="block text-xs font-bold text-navy">Supabase Anon Public Key</label>
-          <input id="cfg-sb-key" type="password" placeholder="eyJhbGciOiJIUzI1NiIsInR5cCI6..." class="w-full px-3.5 py-2 rounded-xl border border-[#DCD4C3] text-xs font-mono" />
+        <div id="settings-db-fields" class="space-y-4">
+          <div class="space-y-1">
+            <label for="cfg-sb-url" class="block text-xs font-bold text-navy">Supabase Project URL</label>
+            <input id="cfg-sb-url" type="url" placeholder="https://xxxx.supabase.co" class="w-full px-3.5 py-2 rounded-xl border border-[#DCD4C3] text-xs font-mono" />
+          </div>
+          <div class="space-y-1">
+            <label for="cfg-sb-key" class="block text-xs font-bold text-navy">Supabase Anon Public Key</label>
+            <input id="cfg-sb-key" type="password" placeholder="eyJhbGciOiJIUzI1NiIsInR5cCI6..." class="w-full px-3.5 py-2 rounded-xl border border-[#DCD4C3] text-xs font-mono" />
+          </div>
         </div>
         <div class="border-t border-[#F1EDE4] pt-3 space-y-1">
           <label for="cfg-gemini-key" class="block text-xs font-bold text-navy">개인 Gemini API Key (선택 · BYOK 무제한 채점)</label>
@@ -748,11 +825,12 @@
   <!-- APPLICATION SCRIPT                                                        -->
   <!-- ========================================================================= -->
   <script>
-   const APP_CONFIG = {
-  SUPABASE_URL: 'https://rddhcoeqkqslqcxqwwzi.supabase.co',
-  SUPABASE_ANON_KEY: 'sb_publishable_VVH6nkPpNZPK-KfPe907Ow_Ystx9P7O',
-  DAILY_FREE_AI_LIMIT: 5,
-};
+    const APP_CONFIG = {
+      SUPABASE_URL: 'https://rddhcoeqkqslqcxqwwzi.supabase.co',
+      SUPABASE_ANON_KEY: 'sb_publishable_VVH6nkPpNZPK-KfPe907Ow_Ystx9P7O',
+      DAILY_FREE_AI_LIMIT: 5,
+    };
+
     const apiKey = '';
     const GEMINI_MODEL = 'gemini-3-flash-preview';
     const CFG_STORAGE_KEY = 'cdr_config_v3';
@@ -881,6 +959,7 @@
       quizzes: [],
       wrongNotes: {},
       chapterProgress: {},
+      translationLogs: [],
       aiUsageToday: 0,
       currentBookId: null,
       currentChapterId: null,
@@ -895,6 +974,9 @@
       quizQueue: [],
       quizIdx: 0,
       quizAnswered: false,
+      speechSourceKey: null,
+      adminUsers: [],
+      adminSelectedUserId: null,
       barChart: null,
       doughnutChart: null,
     };
@@ -923,13 +1005,82 @@
         .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
     }
 
-    window.speakText = function(text) {
-      if (!('speechSynthesis' in window)) return;
+    // =========================================================================
+    // AUDIO PLAYBACK / STOP TOGGLE (SpeechSynthesis)
+    // =========================================================================
+    function syncSpeechButtons() {
+      const paraBtn = document.getElementById('speak-para-btn');
+      if (paraBtn) {
+        const isParaPlaying = state.speechSourceKey === 'para';
+        paraBtn.textContent = isParaPlaying ? '⏹ 중지' : '🔊 듣기';
+        paraBtn.className = isParaPlaying
+          ? 'px-2.5 py-1.5 rounded-xl border border-red-300 bg-red-50 hover:bg-red-100 text-xs font-bold text-red-700 cursor-pointer'
+          : 'px-2.5 py-1.5 rounded-xl border border-[#DCD4C3] bg-ivory hover:bg-goldSoft text-xs font-bold text-navy cursor-pointer';
+      }
+
+      const pracBtn = document.getElementById('practice-speak-btn');
+      if (pracBtn) {
+        const isPracPlaying = state.speechSourceKey === 'practice';
+        pracBtn.textContent = isPracPlaying ? '⏹ 음성 중지' : '🔊 원문 듣기';
+        pracBtn.className = isPracPlaying
+          ? 'text-xs font-bold text-red-600 hover:underline cursor-pointer'
+          : 'text-xs font-bold text-emeraldDeep hover:underline cursor-pointer';
+      }
+    }
+
+    function stopSpeech() {
+      if ('speechSynthesis' in window) {
+        window.speechSynthesis.cancel();
+      }
+      state.speechSourceKey = null;
+      syncSpeechButtons();
+    }
+
+    function toggleSpeech(text, sourceKey = null) {
+      const clean = String(text || '').trim();
+      if (!clean) return;
+
+      if (!('speechSynthesis' in window)) {
+        showToast('현재 브라우저에서는 음성 합성을 지원하지 않습니다.', 'error');
+        return;
+      }
+
+      if (sourceKey && state.speechSourceKey === sourceKey) {
+        stopSpeech();
+        showToast('음성 재생을 중지했습니다.', 'info');
+        return;
+      }
+
+      if (window.speechSynthesis.speaking && !sourceKey) {
+        stopSpeech();
+        showToast('음성 재생을 중지했습니다.', 'info');
+        return;
+      }
+
       window.speechSynthesis.cancel();
-      const u = new SpeechSynthesisUtterance(text);
-      u.lang = 'en-US';
-      u.rate = 0.92;
-      window.speechSynthesis.speak(u);
+      state.speechSourceKey = sourceKey;
+      syncSpeechButtons();
+
+      const utter = new SpeechSynthesisUtterance(clean);
+      utter.lang = 'en-US';
+      utter.rate = 0.92;
+      utter.onend = () => {
+        if (state.speechSourceKey === sourceKey) {
+          state.speechSourceKey = null;
+          syncSpeechButtons();
+        }
+      };
+      utter.onerror = () => {
+        if (state.speechSourceKey === sourceKey) {
+          state.speechSourceKey = null;
+          syncSpeechButtons();
+        }
+      };
+      window.speechSynthesis.speak(utter);
+    }
+
+    window.speakText = function(text) {
+      toggleSpeech(text, null);
     };
 
     function getTodayDate() {
@@ -939,7 +1090,10 @@
 
     async function callGeminiAPI(payload, maxRetries = 2) {
       const activeKey = (state.cfg.byokKey || '').trim() || apiKey;
-      const url = `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent?key=${activeKey}`;
+      if (!activeKey) {
+        throw new Error('Gemini API 키가 설정되지 않았습니다.');
+      }
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent?key=${encodeURIComponent(activeKey)}`;
       let delay = 1000;
       for (let attempt = 0; attempt <= maxRetries; attempt++) {
         try {
@@ -1018,6 +1172,7 @@
           quizzes: state.quizzes,
           wrongNotes: state.wrongNotes,
           chapterProgress: state.chapterProgress,
+          translationLogs: state.translationLogs,
           aiUsageDate: getTodayDate(),
           aiUsageToday: state.aiUsageToday,
         }));
@@ -1034,6 +1189,7 @@
           state.quizzes = raw.quizzes || [];
           state.wrongNotes = raw.wrongNotes || {};
           state.chapterProgress = raw.chapterProgress || {};
+          state.translationLogs = raw.translationLogs || [];
           state.aiUsageToday = raw.aiUsageDate === getTodayDate() ? (raw.aiUsageToday || 0) : 0;
           return;
         }
@@ -1042,6 +1198,7 @@
       state.chapters = structuredClone(FALLBACK_SAMPLE.chapters);
       state.paragraphs = structuredClone(FALLBACK_SAMPLE.paragraphs);
       state.quizzes = structuredClone(FALLBACK_SAMPLE.quizzes);
+      state.translationLogs = [];
     }
 
     async function initApp() {
@@ -1052,23 +1209,30 @@
         state.sb.auth.onAuthStateChange(async (ev, sess) => {
           if (ev === 'SIGNED_IN' && sess?.user) await handleLiveAuthUser(sess.user);
           if (ev === 'SIGNED_OUT') {
+            stopSpeech();
             state.user = null;
+            applyRoleAndProfileUI();
             document.getElementById('auth-gate').classList.remove('hidden');
           }
         });
       }
+      applyRoleAndProfileUI();
     }
 
     async function handleLiveAuthUser(authUser) {
       const { data: prof } = await state.sb.from('profiles').select('*').eq('id', authUser.id).maybeSingle();
-      state.user = prof || {
-        id: authUser.id,
-        email: authUser.email,
-        display_name: authUser.user_metadata?.full_name || authUser.email.split('@')[0],
-        is_admin: false,
-        is_pro: false,
-        terms_agreed_at: null,
-        privacy_agreed_at: null,
+      const prev = state.user && state.user.id === authUser.id ? state.user : {};
+      state.user = {
+        ...prev,
+        ...(prof || {
+          id: authUser.id,
+          email: authUser.email,
+          display_name: authUser.user_metadata?.full_name || authUser.email.split('@')[0],
+          is_admin: false,
+          is_pro: false,
+          terms_agreed_at: null,
+          privacy_agreed_at: null,
+        }),
       };
       if (!state.user.terms_agreed_at || !state.user.privacy_agreed_at) {
         openConsentModal();
@@ -1105,16 +1269,19 @@
     }
 
     function applyRoleAndProfileUI() {
-      if (!state.user) return;
-      const isAdmin = Boolean(state.user.is_admin);
-      const isPro = Boolean(state.user.is_pro || isAdmin);
+      const isAdmin = Boolean(state.user?.is_admin);
+      const isPro = Boolean(state.user?.is_pro || isAdmin);
 
+      // 관리자 전용 UI 노출/숨김 제어 (로그인 화면 및 일반 사용자는 숨김)
       document.getElementById('header-admin-badge').classList.toggle('hidden', !isAdmin);
       document.getElementById('open-upload-btn').classList.toggle('hidden', !isAdmin);
+      document.getElementById('open-settings-btn').classList.toggle('hidden', !isAdmin);
+      document.getElementById('open-learner-logs-btn').classList.toggle('hidden', !isAdmin);
+      document.getElementById('auth-open-settings-btn').classList.toggle('hidden', !isAdmin);
 
-      document.getElementById('hdr-avatar').textContent = (state.user.display_name || 'G').charAt(0).toUpperCase();
-      document.getElementById('dd-name').textContent = state.user.display_name;
-      document.getElementById('dd-email').textContent = state.user.email;
+      document.getElementById('hdr-avatar').textContent = (state.user?.display_name || 'G').charAt(0).toUpperCase();
+      document.getElementById('dd-name').textContent = state.user?.display_name || '게스트';
+      document.getElementById('dd-email').textContent = state.user?.email || '';
 
       const tb = document.getElementById('hdr-tier-badge');
       tb.textContent = isPro ? 'PRO 👑' : 'FREE';
@@ -1261,7 +1428,212 @@
       });
     }
 
+    // =========================================================================
+    // ADMIN: USER LEARNING HISTORY VIEWER
+    // =========================================================================
+    async function openAdminLearnerLogsModal() {
+      if (!state.user?.is_admin) {
+        showToast('관리자 권한이 필요합니다.', 'error');
+        return;
+      }
+      document.getElementById('learner-logs-modal').classList.remove('hidden');
+      await loadAdminUsersAndLogs();
+    }
+
+    async function loadAdminUsersAndLogs() {
+      const loadEl = document.getElementById('admin-learner-loading');
+      const detailEl = document.getElementById('admin-learner-detail');
+      loadEl.classList.remove('hidden');
+      detailEl.classList.add('hidden');
+
+      try {
+        if (state.isLiveDb) {
+          const { data: profs, error } = await state.sb
+            .from('profiles')
+            .select('id, email, display_name, is_admin, terms_agreed_at, privacy_agreed_at, created_at')
+            .order('created_at', { ascending: false });
+          if (error) throw error;
+          state.adminUsers = profs || [];
+        } else {
+          state.adminUsers = [
+            {
+              id: state.user.id || 'demo-learner',
+              email: state.user.email || 'learner@gmail.com',
+              display_name: state.user.display_name || '김학습자',
+              is_admin: Boolean(state.user.is_admin),
+              terms_agreed_at: state.user.terms_agreed_at || new Date().toISOString(),
+              privacy_agreed_at: state.user.privacy_agreed_at || new Date().toISOString(),
+            },
+          ];
+        }
+
+        if (!state.adminSelectedUserId && state.adminUsers.length) {
+          state.adminSelectedUserId = state.adminUsers[0].id;
+        }
+        renderAdminUserSelect();
+        await renderSelectedUserLearningDetail(state.adminSelectedUserId);
+      } catch (err) {
+        showToast(`사용자 목록 조회 오류: ${err.message}`, 'error');
+      } finally {
+        loadEl.classList.add('hidden');
+        detailEl.classList.remove('hidden');
+      }
+    }
+
+    function renderAdminUserSelect() {
+      const sel = document.getElementById('admin-user-select');
+      const q = (document.getElementById('admin-user-search')?.value || '').trim().toLowerCase();
+      const filtered = state.adminUsers.filter(u => {
+        if (!q) return true;
+        return String(u.display_name || '').toLowerCase().includes(q)
+          || String(u.email || '').toLowerCase().includes(q);
+      });
+
+      if (!filtered.length) {
+        sel.innerHTML = '<option value="">검색 결과가 없습니다</option>';
+        state.adminSelectedUserId = null;
+        return;
+      }
+
+      if (!filtered.some(u => u.id === state.adminSelectedUserId)) {
+        state.adminSelectedUserId = filtered[0].id;
+      }
+
+      sel.innerHTML = filtered.map(u => {
+        const roleTag = u.is_admin ? '[관리자]' : '[학습자]';
+        return `<option value="${escapeHtml(u.id)}" ${u.id === state.adminSelectedUserId ? 'selected' : ''}>${escapeHtml(roleTag)} ${escapeHtml(u.display_name || '이름없음')} (${escapeHtml(u.email || '-')})</option>`;
+      }).join('');
+    }
+
+    async function renderSelectedUserLearningDetail(userId) {
+      const sumBox = document.getElementById('admin-user-summary');
+      const progBox = document.getElementById('admin-progress-list');
+      const wrongBox = document.getElementById('admin-wrong-list');
+      const transBox = document.getElementById('admin-translation-list');
+
+      const userObj = state.adminUsers.find(u => u.id === userId);
+      if (!userObj) {
+        sumBox.innerHTML = '<div class="text-xs text-gray-500">선택된 사용자가 없습니다.</div>';
+        progBox.innerHTML = '';
+        wrongBox.innerHTML = '';
+        transBox.innerHTML = '';
+        document.getElementById('admin-prog-count').textContent = '0건';
+        document.getElementById('admin-wrong-count').textContent = '0건';
+        document.getElementById('admin-trans-count').textContent = '0건';
+        return;
+      }
+
+      const agreed = Boolean(userObj.terms_agreed_at && userObj.privacy_agreed_at);
+      sumBox.innerHTML = `
+        <div>
+          <div class="text-sm font-bold text-navy">${escapeHtml(userObj.display_name || '학습자')} <span class="text-xs font-normal text-gray-500">(${escapeHtml(userObj.email || '-')})</span></div>
+          <div class="text-[11px] text-gray-600 mt-0.5">UID: <span class="font-mono">${escapeHtml(userObj.id)}</span></div>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <span class="px-2.5 py-1 rounded-full text-[11px] font-bold ${userObj.is_admin ? 'bg-gold text-navy' : 'bg-navy/10 text-navy'}">${userObj.is_admin ? '🛡️ 관리자' : '📘 일반 학습자'}</span>
+          <span class="px-2.5 py-1 rounded-full text-[11px] font-bold ${agreed ? 'bg-emeraldSoft text-emeraldDeep' : 'bg-amber-100 text-amber-800'}">${agreed ? '✓ 약관 동의 완료' : '• 약관 미동의'}</span>
+        </div>
+      `;
+
+      let progressRows = [];
+      let wrongRows = [];
+      let transRows = [];
+
+      if (state.isLiveDb) {
+        const [pRes, wRes, tRes] = await Promise.all([
+          state.sb.from('chapter_progress').select('*').eq('user_id', userId).order('updated_at', { ascending: false }),
+          state.sb.from('wrong_notes').select('*').eq('user_id', userId).order('last_attempted_at', { ascending: false }),
+          state.sb.from('translation_logs').select('*').eq('user_id', userId).order('created_at', { ascending: false }).limit(30),
+        ]);
+        progressRows = pRes.data || [];
+        wrongRows = wRes.data || [];
+        transRows = tRes.data || [];
+      } else {
+        progressRows = Object.entries(state.chapterProgress).map(([chapter_id, val]) => ({
+          chapter_id,
+          ...val,
+        }));
+        wrongRows = Object.values(state.wrongNotes);
+        transRows = state.translationLogs || [];
+      }
+
+      document.getElementById('admin-prog-count').textContent = `${progressRows.length}건`;
+      if (!progressRows.length) {
+        progBox.innerHTML = '<div class="text-gray-400 py-2">저장된 챕터 진도 기록이 없습니다.</div>';
+      } else {
+        progBox.innerHTML = `
+          <table class="w-full text-left border-collapse">
+            <thead>
+              <tr class="border-b border-[#EFE9DC] text-gray-500">
+                <th class="py-2 pr-3">챕터</th>
+                <th class="py-2 px-2">정독률</th>
+                <th class="py-2 px-2">퀴즈 정답률</th>
+                <th class="py-2 px-2">평균 번역 점수</th>
+                <th class="py-2 pl-2">종합 달성률</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-[#F5F2EB]">
+              ${progressRows.map(r => {
+                const ch = state.chapters.find(c => c.id === r.chapter_id);
+                const label = ch ? ch.title_ko : r.chapter_id;
+                return `
+                  <tr>
+                    <td class="py-2 pr-3 font-semibold text-navy">${escapeHtml(label)}</td>
+                    <td class="py-2 px-2">${escapeHtml(r.read_percent ?? 0)}%</td>
+                    <td class="py-2 px-2">${escapeHtml(r.quiz_accuracy ?? 0)}%</td>
+                    <td class="py-2 px-2">${escapeHtml(r.avg_translation_score ?? 0)}점</td>
+                    <td class="py-2 pl-2 font-bold text-emeraldDeep">${escapeHtml(r.mastery_score ?? 0)}%</td>
+                  </tr>
+                `;
+              }).join('')}
+            </tbody>
+          </table>
+        `;
+      }
+
+      document.getElementById('admin-wrong-count').textContent = `${wrongRows.length}건`;
+      if (!wrongRows.length) {
+        wrongBox.innerHTML = '<div class="text-gray-400 py-2">기록된 퀴즈 오답이 없습니다.</div>';
+      } else {
+        wrongBox.innerHTML = wrongRows.map(w => {
+          const qObj = state.quizzes.find(q => q.id === w.quiz_id);
+          return `
+            <div class="p-3 rounded-xl bg-ivory border border-[#E6DFD0] flex flex-wrap items-center justify-between gap-2">
+              <div class="min-w-0 flex-1">
+                <div class="font-bold text-navy">${escapeHtml(qObj?.question || `문항 ID: ${w.quiz_id}`)}</div>
+                <div class="text-[11px] text-gray-500 mt-0.5">오답 횟수: <strong>${escapeHtml(w.wrong_count || 1)}회</strong></div>
+              </div>
+              <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold ${w.is_resolved ? 'bg-emeraldSoft text-emeraldDeep' : 'bg-red-100 text-red-700'}">
+                ${w.is_resolved ? '복습 완료' : '미해결 오답'}
+              </span>
+            </div>
+          `;
+        }).join('');
+      }
+
+      document.getElementById('admin-trans-count').textContent = `${transRows.length}건`;
+      if (!transRows.length) {
+        transBox.innerHTML = '<div class="text-gray-400 py-2">저장된 문장 번역 채점 기록이 없습니다.</div>';
+      } else {
+        transBox.innerHTML = transRows.map(t => {
+          const fb = t.ai_feedback_json || {};
+          return `
+            <div class="p-3 rounded-xl bg-ivory border border-[#E6DFD0] space-y-1.5">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <span class="font-bold text-navy">점수: ${escapeHtml(t.ai_score ?? fb.score ?? '-')}점 · 등급: ${escapeHtml(t.cefr_grade || fb.cefr || '-')}</span>
+                <span class="text-[11px] text-gray-400">${escapeHtml(t.created_at ? new Date(t.created_at).toLocaleString('ko-KR') : '')}</span>
+              </div>
+              <div class="font-novel text-xs text-gray-600">${escapeHtml(t.source_sentence || '')}</div>
+              <div class="font-serifKr text-xs text-ink font-semibold">내 번역: ${escapeHtml(t.user_translation || '')}</div>
+              ${fb.supplement ? `<div class="text-[11px] text-emeraldDeep">보충 설명: ${escapeHtml(fb.supplement)}</div>` : ''}
+            </div>
+          `;
+        }).join('');
+      }
+    }
+
     async function selectChapter(chapterId) {
+      stopSpeech();
       const ch = state.chapters.find(c => c.id === chapterId);
       if (!ch) return;
       if (isChapterLocked(ch)) {
@@ -1527,6 +1899,7 @@
       if (state.activeTab === 'quiz') startQuiz(state.quizMode);
       if (state.activeTab === 'dashboard') renderDashboard();
       applyRoleAndProfileUI();
+      syncSpeechButtons();
     }
 
     function buildAnnotatedHtml(p) {
@@ -1581,6 +1954,7 @@
       rBtn.className = isRead
         ? 'px-3 py-1.5 rounded-xl border border-emeraldDeep bg-emeraldDeep text-white text-xs font-bold cursor-pointer'
         : 'px-3 py-1.5 rounded-xl border border-[#DCD4C3] bg-ivory hover:bg-emeraldSoft text-navy text-xs font-bold cursor-pointer';
+      syncSpeechButtons();
     }
 
     async function lookupFreeDictionary(word) {
@@ -1750,10 +2124,59 @@
       document.getElementById('next-sent-btn').disabled = state.practiceSentIdx >= sents.length - 1;
       document.getElementById('practice-source-en').textContent = cur.en || '';
       document.getElementById('model-trans-text').textContent = cur.ko || p.translation_ko || '';
-      document.getElementById('practice-speak-btn').onclick = () => window.speakText(cur.en || '');
+      document.getElementById('practice-speak-btn').onclick = () => toggleSpeech(cur.en || '', 'practice');
       document.getElementById('model-trans-box').classList.add('hidden');
       document.getElementById('practice-report').classList.add('hidden');
       document.getElementById('practice-input').value = '';
+      syncSpeechButtons();
+    }
+
+    // 입력한 번역 내용과 원문/모범 번역을 실제 대조 분석하는 진단 채점기 (API 미연결 시 폴백)
+    function buildDiagnosticFallbackFeedback(sourceEn, modelKo, userKo) {
+      const cleanUser = userKo.trim();
+      const lenRatio = modelKo ? cleanUser.length / Math.max(1, modelKo.length) : 1;
+
+      const stopWords = new Set(['the', 'and', 'for', 'that', 'with', 'this', 'from', 'have', 'had', 'were', 'was', 'into', 'than', 'then', 'when', 'what', 'which', 'your', 'their', 'about', 'would', 'could', 'should', 'ever', 'since', 'just', 'like', 'more', 'all']);
+      const enWords = Array.from(new Set(
+        (sourceEn || '').toLowerCase().match(/[a-z]{4,}/g) || []
+      )).filter(w => !stopWords.has(w)).slice(0, 6);
+
+      const koTokens = Array.from(new Set(
+        (modelKo || '').match(/[가-힣]{2,}/g) || []
+      )).filter(t => !['그것', '이것', '것이', '것을', '했다', '있다', '있는', '한다', '하는'].includes(t));
+
+      const matchedTokens = koTokens.filter(t => cleanUser.includes(t));
+      const coverage = koTokens.length ? matchedTokens.length / koTokens.length : 0.6;
+
+      let score = Math.round(52 + coverage * 30 + (lenRatio >= 0.55 && lenRatio <= 1.65 ? 10 : 2));
+      if (cleanUser.length < 8) score = Math.min(score, 45);
+      score = Math.min(96, Math.max(35, score));
+
+      const cefr = score >= 88 ? 'C2' : score >= 78 ? 'C1' : score >= 65 ? 'B2' : 'B1';
+
+      const strengths = matchedTokens.length
+        ? `'${matchedTokens.slice(0, 3).join(', ')}' 등의 핵심 의미를 살려 번역 시도한 점이 좋습니다.`
+        : `입력하신 번역(${cleanUser.length}자)의 문장 의도를 파악하려는 시도가 보입니다.`;
+
+      const missingHints = koTokens.filter(t => !cleanUser.includes(t)).slice(0, 3);
+      const lengthNote = lenRatio < 0.55
+        ? '번역 길이가 원문 정보량에 비해 다소 짧아 생략된 절이나 수식어가 있는지 확인이 필요합니다.'
+        : lenRatio > 1.7
+        ? '원문보다 설명이 길어져 핵심 서술어가 흐려졌을 수 있으니 군더더기를 정리해 보세요.'
+        : '전체적인 분량 호흡은 비교적 안정적입니다.';
+
+      const grammarTips = `${lengthNote}${missingHints.length ? ` 모범 번역의 '${missingHints.join(', ')}' 맥락이 잘 반영되었는지 점검해 보세요.` : ''}`;
+
+      const supplement = `• 핵심 어휘/구문 점검: 원문(${enWords.slice(0, 4).join(', ') || '주요 구문'})의 시제·부정 범위·수식 관계를 모범 번역과 1:1로 비교해 보세요.\n• 보충 설명: 문학 번역에서는 직역보다 한국어 문장 호흡을 살리되, 원문의 강조점(부정 범위, 시간 선후, 감정 뉘앙스)이 빠지지 않도록 확인하는 것이 중요합니다. (※ 개인 Gemini API 키를 등록하면 실제 AI가 문장별 오역과 뉘앙스를 정밀 분석합니다.)`;
+
+      return {
+        cefr,
+        score,
+        strengths,
+        grammarTips,
+        supplement,
+        improved: modelKo || cleanUser,
+      };
     }
 
     async function runAiGrading() {
@@ -1775,10 +2198,19 @@
       repEl.classList.add('hidden');
 
       let fb;
+      let usedRealAi = false;
       try {
         const raw = await callGeminiAPI({
-          contents: [{ parts: [{ text: `[영어 원문]\n${cur.en}\n\n[모범 번역]\n${cur.ko}\n\n[학습자 번역]\n${userKo}\n\nC1-C2 기준으로 평가해 JSON으로 응답하세요.` }] }],
-          systemInstruction: { parts: [{ text: "영미문학 번역 전문가로서 CEFR 등급, 100점 점수, 잘한 점, 문법·뉘앙스 개선점, 개선된 한국어 번역을 JSON으로 반환하세요." }] },
+          contents: [{
+            parts: [{
+              text: `[영어 원문]\n${cur.en}\n\n[모범 번역]\n${cur.ko}\n\n[학습자 번역]\n${userKo}\n\n학습자의 번역을 면밀히 채점하고, 실제로 잘 옮긴 부분과 부족하거나 누락·오역된 부분에 대한 구체적 보충 설명을 JSON으로 반환하세요.`
+            }]
+          }],
+          systemInstruction: {
+            parts: [{
+              text: "당신은 영미문학 번역 및 C1-C2 구문 분석 전문가입니다. 학습자가 입력한 실제 번역문을 원문 및 모범 번역과 비교해 CEFR 등급(B1~C2), 0~100점 점수, 잘한 점(strengths), 문법·뉘앙스 개선점(grammarTips), 부족한 부분에 대한 상세 보충 설명(supplement), 다듬은 한국어 번역(improved)을 반드시 JSON으로 반환하세요. 빈 입력이나 무의미한 입력에는 낮은 점수를 주세요."
+            }]
+          },
           generationConfig: {
             responseMimeType: "application/json",
             responseSchema: {
@@ -1788,22 +2220,18 @@
                 score: { type: "INTEGER" },
                 strengths: { type: "STRING" },
                 grammarTips: { type: "STRING" },
+                supplement: { type: "STRING" },
                 improved: { type: "STRING" },
               },
-              required: ["cefr", "score", "strengths", "grammarTips", "improved"],
+              required: ["cefr", "score", "strengths", "grammarTips", "supplement", "improved"],
             },
           },
         });
         fb = JSON.parse(raw);
+        fb.score = Math.min(100, Math.max(0, Number(fb.score) || 0));
+        usedRealAi = true;
       } catch (e) {
-        const sc = Math.min(92, Math.max(70, Math.round(68 + Math.min(24, userKo.length * 0.35))));
-        fb = {
-          cefr: sc >= 85 ? 'C1' : 'B2+',
-          score: sc,
-          strengths: '문장의 핵심 의미와 흐름을 자연스러운 한국어 어순으로 잘 옮겼습니다.',
-          grammarTips: '원문의 시제, 연결어 전환, 고급 어휘의 뉘앙스를 모범 번역과 대조해 보세요.',
-          improved: cur.ko || p.translation_ko,
-        };
+        fb = buildDiagnosticFallbackFeedback(cur.en || p.original_en, cur.ko || p.translation_ko, userKo);
       } finally {
         loadEl.classList.add('hidden');
       }
@@ -1816,16 +2244,52 @@
           }, { onConflict: 'user_id,usage_date' });
         }
       }
+
+      const logEntry = {
+        user_id: state.user?.id || 'guest',
+        paragraph_id: p.id,
+        sentence_idx: state.practiceSentIdx,
+        source_sentence: cur.en || p.original_en,
+        user_translation: userKo,
+        ai_score: fb.score,
+        cefr_grade: fb.cefr,
+        ai_feedback_json: fb,
+        created_at: new Date().toISOString(),
+      };
+      state.translationLogs = [logEntry, ...(state.translationLogs || [])].slice(0, 50);
+
+      if (state.isLiveDb && state.user?.id) {
+        try {
+          await state.sb.from('translation_logs').insert({
+            user_id: state.user.id,
+            paragraph_id: p.id,
+            sentence_idx: state.practiceSentIdx,
+            source_sentence: cur.en || p.original_en,
+            user_translation: userKo,
+            ai_score: fb.score,
+            cefr_grade: fb.cefr,
+            ai_feedback_json: fb,
+          });
+        } catch (e) {}
+      } else {
+        saveDemoStore();
+      }
+
       await updateChapterProgress(p.chapter_id, { avg_translation_score: fb.score });
       renderQuotaBar();
 
       repEl.innerHTML = `
-        <div class="flex items-center gap-2">
+        <div class="flex flex-wrap items-center gap-2">
           <span class="px-2.5 py-0.5 rounded-full bg-navy text-gold text-xs font-bold">${escapeHtml(fb.cefr)}</span>
-          <span class="px-2.5 py-0.5 rounded-full bg-emeraldSoft text-emeraldDeep text-xs font-bold">${fb.score} / 100점</span>
+          <span class="px-2.5 py-0.5 rounded-full bg-emeraldSoft text-emeraldDeep text-xs font-bold">${escapeHtml(fb.score)} / 100점</span>
+          <span class="text-[11px] font-semibold text-gray-500">${usedRealAi ? '🤖 Gemini AI 채점' : '📝 문장 대조 진단 채점'}</span>
         </div>
         <div class="bg-emeraldSoft/60 p-3 rounded-xl border border-emeraldDeep/20"><strong class="text-emeraldDeep">✅ 잘한 점:</strong> ${escapeHtml(fb.strengths)}</div>
         <div class="bg-amber-50 p-3 rounded-xl border border-amber-200"><strong class="text-amber-900">🔎 문법 · 뉘앙스 팁:</strong> ${escapeHtml(fb.grammarTips)}</div>
+        <div class="bg-blue-50/70 p-3 rounded-xl border border-blue-200 space-y-1">
+          <div class="font-bold text-navy">📚 부족한 부분 보충 설명:</div>
+          <div class="text-xs sm:text-sm text-gray-700 leading-relaxed">${escapeHtml(fb.supplement).replace(/\n/g, '<br />')}</div>
+        </div>
         <div class="bg-white p-3 rounded-xl border border-gold/40"><strong class="text-gold">✨ 개선된 번역:</strong> <span class="font-serifKr">${escapeHtml(fb.improved)}</span></div>
       `;
       repEl.classList.remove('hidden');
@@ -1999,6 +2463,7 @@
     }
 
     function switchTab(tab) {
+      stopSpeech();
       state.activeTab = tab;
       document.querySelectorAll('.tab-btn').forEach(b => {
         const on = b.dataset.tab === tab;
@@ -2062,12 +2527,14 @@
         state.user.terms_agreed_at = now;
         state.user.privacy_agreed_at = now;
         if (state.isLiveDb) {
-          await state.sb.from('profiles').update({
+          await state.sb.from('profiles').upsert({
+            id: state.user.id,
+            email: state.user.email || '',
             display_name: state.user.display_name,
             terms_agreed_at: now,
             privacy_agreed_at: now,
             marketing_agreed: document.getElementById('consent-marketing-chk').checked,
-          }).eq('id', state.user.id);
+          }, { onConflict: 'id' });
         }
         await enterWorkspace();
         showToast(`${state.user.display_name}님, 환영합니다!`, 'success');
@@ -2096,21 +2563,35 @@
         showToast('👑 PRO 이용권이 활성화되었습니다!', 'success');
       });
 
-      const openSettings = () => {
+      const openAdminSettings = () => {
+        if (!state.user?.is_admin) {
+          showToast('관리자만 DB/AI 설정에 접근할 수 있습니다.', 'error');
+          return;
+        }
+        document.getElementById('settings-db-fields').classList.remove('hidden');
         document.getElementById('cfg-sb-url').value = state.cfg.url;
         document.getElementById('cfg-sb-key').value = state.cfg.key;
         document.getElementById('cfg-gemini-key').value = state.cfg.byokKey;
         document.getElementById('settings-modal').classList.remove('hidden');
       };
-      document.getElementById('open-settings-btn').addEventListener('click', openSettings);
-      document.getElementById('auth-open-settings-btn').addEventListener('click', openSettings);
-      document.getElementById('quota-byok-btn').addEventListener('click', openSettings);
+      const openByokOnlySettings = () => {
+        const isAdmin = Boolean(state.user?.is_admin);
+        document.getElementById('settings-db-fields').classList.toggle('hidden', !isAdmin);
+        document.getElementById('cfg-sb-url').value = isAdmin ? state.cfg.url : '';
+        document.getElementById('cfg-sb-key').value = isAdmin ? state.cfg.key : '';
+        document.getElementById('cfg-gemini-key').value = state.cfg.byokKey;
+        document.getElementById('settings-modal').classList.remove('hidden');
+      };
+      document.getElementById('open-settings-btn').addEventListener('click', openAdminSettings);
+      document.getElementById('auth-open-settings-btn').addEventListener('click', openAdminSettings);
+      document.getElementById('quota-byok-btn').addEventListener('click', openByokOnlySettings);
       document.getElementById('quota-pro-btn').addEventListener('click', () => openPaywallModal(null));
       document.getElementById('close-settings-btn').addEventListener('click', () => document.getElementById('settings-modal').classList.add('hidden'));
       document.getElementById('save-settings-btn').addEventListener('click', () => {
+        const isAdmin = Boolean(state.user?.is_admin);
         localStorage.setItem(CFG_STORAGE_KEY, JSON.stringify({
-          url: document.getElementById('cfg-sb-url').value.trim(),
-          key: document.getElementById('cfg-sb-key').value.trim(),
+          url: isAdmin ? document.getElementById('cfg-sb-url').value.trim() : state.cfg.url,
+          key: isAdmin ? document.getElementById('cfg-sb-key').value.trim() : state.cfg.key,
           byokKey: document.getElementById('cfg-gemini-key').value.trim(),
         }));
         showToast('설정이 저장되었습니다. 페이지를 새로고침합니다.', 'success');
@@ -2127,8 +2608,9 @@
       document.addEventListener('click', () => dd.classList.add('hidden'));
       document.getElementById('dd-upgrade-btn').addEventListener('click', () => openPaywallModal(null));
       document.getElementById('dd-logout-btn').addEventListener('click', async () => {
+        stopSpeech();
         if (state.isLiveDb) await state.sb.auth.signOut();
-        else { state.user = null; document.getElementById('auth-gate').classList.remove('hidden'); }
+        else { state.user = null; applyRoleAndProfileUI(); document.getElementById('auth-gate').classList.remove('hidden'); }
       });
 
       document.getElementById('book-selector').addEventListener('change', async e => { state.currentBookId = e.target.value; await loadBookChapters(state.currentBookId); });
@@ -2138,14 +2620,20 @@
       document.getElementById('prev-para-btn').addEventListener('click', () => { if (state.currentParagraphIdx > 0) { state.currentParagraphIdx--; state.practiceSentIdx = 0; renderCurrentWorkspace(); } });
       document.getElementById('next-para-btn').addEventListener('click', () => { if (state.currentParagraphIdx < getChapterParagraphs().length - 1) { state.currentParagraphIdx++; state.practiceSentIdx = 0; renderCurrentWorkspace(); } });
       document.getElementById('para-selector').addEventListener('change', e => { state.currentParagraphIdx = Number(e.target.value); state.practiceSentIdx = 0; renderCurrentWorkspace(); });
-      document.getElementById('toggle-all-paras-btn').addEventListener('click', () => { state.showAllParagraphs = !state.showAllParagraphs; renderParagraphNav(); renderReadingTab(); });
+      document.getElementById('toggle-all-paras-btn').addEventListener('click', () => { stopSpeech(); state.showAllParagraphs = !state.showAllParagraphs; renderParagraphNav(); renderReadingTab(); });
 
       document.getElementById('toggle-highlights-btn').addEventListener('click', () => {
         state.showHighlights = !state.showHighlights;
         document.getElementById('reading-text-box').classList.toggle('highlights-on', state.showHighlights);
         document.getElementById('hl-dot').className = `w-2 h-2 rounded-full ${state.showHighlights ? 'bg-gold' : 'bg-gray-300'}`;
       });
-      document.getElementById('speak-para-btn').addEventListener('click', () => { const p = getCurrentParagraph(); if (p?.original_en) window.speakText(p.original_en); });
+      document.getElementById('speak-para-btn').addEventListener('click', () => {
+        const p = getCurrentParagraph();
+        const textToSpeak = state.showAllParagraphs
+          ? getChapterParagraphs().map(item => item.original_en).filter(Boolean).join(' ')
+          : p?.original_en;
+        if (textToSpeak) toggleSpeech(textToSpeak, 'para');
+      });
       document.getElementById('mark-read-btn').addEventListener('click', async () => {
         if (!state.currentChapterId) return;
         const cur = state.chapterProgress[state.currentChapterId]?.read_percent || 0;
@@ -2193,7 +2681,7 @@
           resBox.innerHTML = escapeHtml(txt).replace(/\n/g, '<br />');
           resBox.classList.remove('hidden');
         } catch (err) {
-          resBox.textContent = 'AI 문맥 해설 연결이 원활하지 않습니다. 무료 영영사전 또는 네이버 사전을 이용해 주세요.';
+          resBox.textContent = 'AI 문맥 해설을 호출하려면 개인 Gemini API 키를 입력하거나 무료 영영사전·네이버 사전을 이용해 주세요.';
           resBox.classList.remove('hidden');
         } finally {
           load.classList.add('hidden');
@@ -2215,10 +2703,10 @@
         mSents.className = 'px-3.5 py-1.5 rounded-lg text-xs font-semibold text-gray-600 cursor-pointer';
       });
 
-      document.getElementById('prev-sent-btn').addEventListener('click', () => { if (state.practiceSentIdx > 0) { state.practiceSentIdx--; renderPracticeTab(getCurrentParagraph()); } });
+      document.getElementById('prev-sent-btn').addEventListener('click', () => { if (state.practiceSentIdx > 0) { stopSpeech(); state.practiceSentIdx--; renderPracticeTab(getCurrentParagraph()); } });
       document.getElementById('next-sent-btn').addEventListener('click', () => {
         const len = (getCurrentParagraph()?.sentences_json?.length) || 1;
-        if (state.practiceSentIdx < len - 1) { state.practiceSentIdx++; renderPracticeTab(getCurrentParagraph()); }
+        if (state.practiceSentIdx < len - 1) { stopSpeech(); state.practiceSentIdx++; renderPracticeTab(getCurrentParagraph()); }
       });
       document.getElementById('toggle-model-trans-btn').addEventListener('click', () => document.getElementById('model-trans-box').classList.toggle('hidden'));
       document.getElementById('run-ai-grade-btn').addEventListener('click', runAiGrading);
@@ -2240,6 +2728,7 @@
         r.readAsText(file, 'utf-8');
       };
       document.getElementById('open-upload-btn').addEventListener('click', () => {
+        if (!state.user?.is_admin) { showToast('관리자 권한이 필요합니다.', 'error'); return; }
         document.getElementById('upload-progress-wrap').classList.add('hidden');
         renderAdminChapterAccessPanel();
         uModal.classList.remove('hidden');
@@ -2258,6 +2747,19 @@
       dropZone.addEventListener('dragover', e => { e.preventDefault(); dropZone.classList.add('drop-active'); });
       dropZone.addEventListener('dragleave', () => dropZone.classList.remove('drop-active'));
       dropZone.addEventListener('drop', e => { e.preventDefault(); dropZone.classList.remove('drop-active'); readFile(e.dataTransfer.files?.[0]); });
+
+      const lModal = document.getElementById('learner-logs-modal');
+      document.getElementById('open-learner-logs-btn').addEventListener('click', openAdminLearnerLogsModal);
+      document.getElementById('close-learner-logs-btn').addEventListener('click', () => lModal.classList.add('hidden'));
+      document.getElementById('refresh-learner-logs-btn').addEventListener('click', loadAdminUsersAndLogs);
+      document.getElementById('admin-user-search').addEventListener('input', async () => {
+        renderAdminUserSelect();
+        await renderSelectedUserLearningDetail(state.adminSelectedUserId);
+      });
+      document.getElementById('admin-user-select').addEventListener('change', async e => {
+        state.adminSelectedUserId = e.target.value || null;
+        await renderSelectedUserLearningDetail(state.adminSelectedUserId);
+      });
     });
   </script>
 </body>
